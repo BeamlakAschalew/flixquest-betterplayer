@@ -15,6 +15,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class StreamingTransportTest {
+    @Test fun loopbackRelayOutwaitsItsOwnUpstreamTimeout() {
+        // The app's relay gives up on its upstream after 30 s; the player must not
+        // give up on the relay first, while remote hosts keep the short timeout.
+        val loopback = DataSourceUtils.LOOPBACK_READ_TIMEOUT_MS
+        assertTrue(loopback > 30_000)
+        assertEquals(loopback, DataSourceUtils.readTimeoutMsFor(Uri.parse("http://127.0.0.1:41234/index.m3u8")))
+        assertEquals(loopback, DataSourceUtils.readTimeoutMsFor(Uri.parse("http://localhost:8080/media/3.ts")))
+        assertEquals(12_000, DataSourceUtils.readTimeoutMsFor(Uri.parse("https://cdn.example.com/live.m3u8")))
+        assertEquals(12_000, DataSourceUtils.readTimeoutMsFor(Uri.parse("https://127.0.0.1.example.com/live.m3u8")))
+        assertEquals(12_000, DataSourceUtils.readTimeoutMsFor(null))
+    }
+
     @Test fun providerUserAgentIsCaseInsensitive() {
         assertEquals("ProviderAgent", DataSourceUtils.getUserAgent(mapOf("user-agent" to "ProviderAgent")))
     }

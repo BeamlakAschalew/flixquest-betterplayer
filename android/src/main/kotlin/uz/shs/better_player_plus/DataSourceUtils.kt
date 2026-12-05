@@ -58,17 +58,36 @@ internal object DataSourceUtils {
             ?: System.getProperty(USER_AGENT_PROPERTY)
     }
 
+    private const val READ_TIMEOUT_MS = 12_000
+
+    /**
+     * An app-local relay answers once it has the whole segment from its own
+     * upstream, which it gives up on after 30 seconds. Timing out sooner turns
+     * a slow segment the relay is still fetching into retries and, after a
+     * few, a failed stream; waiting it out costs only a rebuffer.
+     */
+    internal const val LOOPBACK_READ_TIMEOUT_MS = 40_000
+
+    internal fun readTimeoutMsFor(uri: Uri?): Int {
+        val host = uri?.host?.lowercase() ?: return READ_TIMEOUT_MS
+        val loopback = host == "localhost" ||
+            Regex("""^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$""").matches(host)
+        return if (loopback) LOOPBACK_READ_TIMEOUT_MS else READ_TIMEOUT_MS
+    }
+
     @JvmStatic
     fun getDataSourceFactory(
         userAgent: String?,
-        headers: Map<String, String>?
+        headers: Map<String, String>?,
+        uri: Uri? = null
     ): DataSource.Factory {
         val requestHeaders = headers?.toMap() ?: emptyMap()
+        val readTimeoutMs = readTimeoutMsFor(uri)
         val fallback = DefaultHttpDataSource.Factory()
             .setUserAgent(userAgent)
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(8_000)
-            .setReadTimeoutMs(12_000)
+            .setReadTimeoutMs(readTimeoutMs)
             .setDefaultRequestProperties(requestHeaders)
         return DataSource.Factory {
             // Late selection allows a source created during provider installation
@@ -81,7 +100,7 @@ internal object DataSourceUtils {
                     .setUserAgent(userAgent)
                     .setDefaultRequestProperties(requestHeaders)
                     .setConnectionTimeoutMs(8_000)
-                    .setReadTimeoutMs(12_000)
+                    .setReadTimeoutMs(readTimeoutMs)
                     .setResetTimeoutOnRedirects(false)
                     .setHandleSetCookieRequests(true)
                     .createDataSource()

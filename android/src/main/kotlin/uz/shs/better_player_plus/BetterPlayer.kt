@@ -294,7 +294,7 @@ internal class BetterPlayer(
             drmSessionManager = null
         }
         if (isHTTP(uri)) {
-            dataSourceFactory = getDataSourceFactory(userAgent, headers)
+            dataSourceFactory = getDataSourceFactory(userAgent, headers, uri)
             if (useCache && maxCacheSize > 0 && maxCacheFileSize > 0) {
                 dataSourceFactory = CacheDataSourceFactory(
                     context,
@@ -359,7 +359,7 @@ internal class BetterPlayer(
             ?: emptyMap()
         val userAgent = getUserAgent(headers)
         var factory: DataSource.Factory = if (isHTTP(uri)) {
-            getDataSourceFactory(userAgent, headers)
+            getDataSourceFactory(userAgent, headers, uri)
         } else {
             DefaultDataSource.Factory(context)
         }
