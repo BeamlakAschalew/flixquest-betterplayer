@@ -1,5 +1,6 @@
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 ///UI configuration of Better Player. Allows to change colors/icons/behavior
@@ -83,6 +84,7 @@ class BetterPlayerControlsConfiguration {
     this.preRollOverlayBuilder,
     this.introDbSkipAvailable,
     this.onIntroDbSkip,
+    this.onHiddenTvKey,
     this.gestureConfiguration = const BetterPlayerGestureConfiguration(),
     this.subtitle,
     this.strings = const BetterPlayerControlsStrings(),
@@ -356,6 +358,13 @@ class BetterPlayerControlsConfiguration {
   /// Runs the app's skip action. Used by the TV controls to fire the persistent
   /// skip button from the select key while the overlay is hidden.
   final VoidCallback? onIntroDbSkip;
+
+  /// Offered each direction key the remote sends while the TV controls are
+  /// hidden, before the controls use it to show themselves (or, on seekable
+  /// video, to scrub). Returning true claims the key: a live player can zap
+  /// channels with Up and Down, say, or open its channel list with Left.
+  /// Null, or false, keeps the controls' own handling.
+  final bool Function(LogicalKeyboardKey key)? onHiddenTvKey;
 
   ///Gesture-based controls configuration (volume/brightness swipe)
   final BetterPlayerGestureConfiguration gestureConfiguration;

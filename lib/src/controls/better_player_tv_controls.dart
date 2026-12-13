@@ -191,6 +191,13 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
       _requestPlayFocus();
       return KeyEventResult.handled;
     }
+    // The app may claim a direction (or channel) key first: a live player
+    // zaps with Up and Down.
+    if (!_visible &&
+        (_isDirectional(key) || key == LogicalKeyboardKey.channelUp || key == LogicalKeyboardKey.channelDown) &&
+        _configuration.onHiddenTvKey?.call(key) == true) {
+      return KeyEventResult.handled;
+    }
     // Left and Right from a bare picture scrub straight away, the way a
     // Netflix remote does; Up and Down only bring the controls back.
     final seekable = !_isLive && (_value.duration ?? Duration.zero) > Duration.zero;
