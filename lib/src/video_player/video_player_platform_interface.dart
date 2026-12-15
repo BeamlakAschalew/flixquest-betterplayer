@@ -150,6 +150,10 @@ abstract class VideoPlayerPlatform {
   /// does not measure them.
   Future<int?> flushNetworkUsage(int? textureId) => Future<int?>.value();
 
+  /// Frames, bitrate, codec and bandwidth as the platform player knows them
+  /// now, or null when the platform does not measure them.
+  Future<Map<Object?, Object?>?> playbackStats(int? textureId) => Future<Map<Object?, Object?>?>.value();
+
   ///Enables PiP mode.
   Future<void> enablePictureInPicture(int? textureId, double? top, double? left, double? width, double? height) {
     throw UnimplementedError('enablePictureInPicture() has not been implemented.');

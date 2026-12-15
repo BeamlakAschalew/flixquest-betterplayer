@@ -79,6 +79,7 @@ void main() {
       await tester.pump();
     }
     expect(native.loads, 3);
+    expect(controller.automaticRecoveries, 2);
     expect(controller.isRecoveringPlayback, isFalse);
     expect(controller.videoPlayerController!.value.hasError, isTrue);
     controller.dispose();
@@ -176,6 +177,7 @@ void main() {
     await native.fail(recoverable: false);
     await tester.pump(const Duration(seconds: 30));
     expect(refreshes, 1);
+    expect(controller.automaticRecoveries, 1);
     expect(controller.isRecoveringPlayback, isFalse);
     expect(controller.videoPlayerController!.value.hasError, isTrue);
     controller.dispose();

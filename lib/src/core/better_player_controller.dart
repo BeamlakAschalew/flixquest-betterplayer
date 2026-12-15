@@ -325,6 +325,7 @@ class BetterPlayerController {
   Timer? _networkRecoveryTimer;
   bool _networkRecoveryInProgress = false;
   int _networkRecoveryAttempts = 0;
+  int _automaticRecoveries = 0;
   int _dataSourceSetupGeneration = 0;
   bool _recoveringPlayback = false;
   bool _waitingForNetwork = false;
@@ -344,6 +345,11 @@ class BetterPlayerController {
   /// while waiting for the device to come back online. Controls show the
   /// loading state instead of the error meanwhile.
   bool get isRecoveringPlayback => _recoveringPlayback;
+
+  /// How many times the player has tried to recover playback on its own
+  /// since it was made: reloads of the failed source and requests to the
+  /// app for a fresh one.
+  int get automaticRecoveries => _automaticRecoveries;
 
   /// Whether the current source streams over HTTP(S), so that playing it
   /// depends on the device being online. Downloads opened through a network
@@ -1834,6 +1840,22 @@ class BetterPlayerController {
     return networkBytesTransferred;
   }
 
+  /// How the picture has played so far, for a session report: dropped
+  /// frames, the playing track's bitrate and codec, and the bandwidth
+  /// estimate. Null when the platform does not measure them or the player
+  /// is gone. The request is sent before this returns, so it is safe to call
+  /// right before [dispose].
+  Future<BetterPlayerPlaybackStats?> playbackStats() async {
+    final pending = videoPlayerController?.playbackStats();
+    try {
+      final stats = await pending;
+      return stats == null ? null : BetterPlayerPlaybackStats.fromMap(stats);
+    } catch (error) {
+      BetterPlayerUtils.log('Playback stats unavailable: $error');
+      return null;
+    }
+  }
+
   ///Setup controls always visible mode
   void setControlsAlwaysVisible(bool controlsAlwaysVisible) {
     _controlsAlwaysVisible = controlsAlwaysVisible;
@@ -1933,6 +1955,7 @@ class BetterPlayerController {
     _networkRecoveryInProgress = true;
     final generation = _dataSourceSetupGeneration;
     _networkRecoveryAttempts++;
+    _automaticRecoveries++;
     try {
       await _reloadDataSource();
     } catch (error) {
@@ -1963,6 +1986,7 @@ class BetterPlayerController {
     }
     _sourceRefreshTried = true;
     _sourceRefreshInProgress = true;
+    _automaticRecoveries++;
     var replaced = false;
     try {
       replaced = await handler(_recoveryResumePosition());

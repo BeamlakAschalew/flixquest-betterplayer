@@ -814,6 +814,10 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
         ),
       if (_configuration.enableCrop)
         _TvButtonSpec(id: 'crop', label: _strings.cropAndFit, icon: _configuration.cropIcon, onPressed: _openCropMenu),
+      // Quiet actions (Report a problem) sit last, out of the way of the
+      // ones used while watching.
+      for (final (index, action) in _configuration.topBarActions.indexed)
+        _TvButtonSpec(id: 'top_$index', label: action.title, icon: action.icon, onPressed: () => action.onClicked()),
       _TvButtonSpec(id: 'settings', label: _strings.settings, icon: PhosphorIcons.gearSix(), onPressed: _openSettings),
     ];
     _buttonOrder = <FocusNode>[

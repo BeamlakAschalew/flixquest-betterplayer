@@ -592,6 +592,13 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     return _videoPlayerPlatform.flushNetworkUsage(_textureId);
   }
 
+  /// How the picture has played so far; see [VideoPlayerPlatform.playbackStats].
+  /// Like [flushNetworkUsage], the request is sent before this returns.
+  Future<Map<Object?, Object?>?> playbackStats() {
+    if (!_created || _isDisposed) return Future<Map<Object?, Object?>?>.value();
+    return _videoPlayerPlatform.playbackStats(_textureId);
+  }
+
   /// The absolute position in the current video stream
   /// (i.e. EXT-X-PROGRAM-DATE-TIME in HLS).
   Future<DateTime?> get absolutePosition async {

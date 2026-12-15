@@ -832,7 +832,9 @@ internal class BetterPlayer(
                 if (completionSent) {
                     return
                 }
-                eventSink.error("VideoError", "Video player had error $error", mapOf(
+                // The code name says what failed ("Source error" alone does not),
+                // e.g. a dropped connection versus a server's HTTP error.
+                eventSink.error("VideoError", "Video player had error $error (${error.errorCodeName})", mapOf(
                     "key" to key,
                     "recoverable" to StreamingLoadErrorPolicy.canRecover(error),
                     "errorCode" to error.errorCode
@@ -1302,6 +1304,8 @@ internal class BetterPlayer(
 
     /** Hands over the network bytes counted since the last batch. */
     fun drainNetworkUsage(): Long = networkUsageMeter.drain()
+
+    fun playbackStats(): Map<String, Any?> = streamingDiagnostics.playbackStats()
 
     fun dispose() {
         NetworkConnectivity.removeListener(connectivityListener)

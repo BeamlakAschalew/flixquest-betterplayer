@@ -561,6 +561,42 @@ void main() {
     expect(find.text('Playback speed'), findsOneWidget);
   });
 
+  for (final size in [const Size(360, 640), const Size(1200, 675)]) {
+    testWidgets('top bar actions sit beside More at ${size.width.toInt()} wide', (WidgetTester tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var reported = 0;
+      final videoController = MockVideoPlayerController();
+      mockController = BetterPlayerMockController(
+        BetterPlayerConfiguration(
+          controlsConfiguration: BetterPlayerControlsConfiguration(
+            enablePip: false,
+            topBarActions: [BetterPlayerOverflowMenuItem(Icons.flag_outlined, 'Report a problem', () => reported++)],
+          ),
+        ),
+      );
+      mockController.videoPlayerController = videoController;
+      await mockController.setupDataSource(BetterPlayerDataSource.network('https://example.com/video.mp4'));
+      videoController.value = VideoPlayerValue(duration: const Duration(minutes: 2), isPlaying: true);
+
+      await tester.pumpWidget(_wrapWidget(BetterPlayer(controller: mockController)));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final report = find.byKey(const Key('better_player_top_action_0'));
+      expect(report, findsOneWidget);
+      expect(tester.widget<BetterPlayerControlButton>(report).label, 'Report a problem');
+      expect(
+        tester.getCenter(report).dx,
+        lessThan(tester.getCenter(find.byKey(const Key('better_player_more_button'))).dx),
+      );
+      tester.widget<BetterPlayerControlButton>(report).onPressed!();
+      expect(reported, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('lock hides the controls until it is undone', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 675);
     tester.view.devicePixelRatio = 1;

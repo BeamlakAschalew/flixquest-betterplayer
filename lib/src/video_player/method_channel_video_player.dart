@@ -172,6 +172,18 @@ class MethodChannelVideoPlayer extends VideoPlayerPlatform {
   }
 
   @override
+  Future<Map<Object?, Object?>?> playbackStats(int? textureId) async {
+    try {
+      return await _channel.invokeMethod<Map<Object?, Object?>>('playbackStats', <String, dynamic>{
+        'textureId': textureId,
+      });
+    } on MissingPluginException {
+      // Platforms that do not measure playback, such as iOS.
+      return null;
+    }
+  }
+
+  @override
   Future<DateTime?> getAbsolutePosition(int? textureId) async {
     final int milliseconds =
         await _channel.invokeMethod<int>('absolutePosition', <String, dynamic>{'textureId': textureId}) ?? 0;

@@ -327,6 +327,17 @@ class _BetterPlayerMaterialControlsState extends BetterPlayerControlsState<Bette
               child: BetterPlayerCastButton(controller: _betterPlayerController!, color: Colors.white, size: size),
             ),
           if (_configuration.enablePip) _pipButton(size),
+          for (final (index, action) in _configuration.topBarActions.indexed)
+            _iconButton(
+              key: Key('better_player_top_action_$index'),
+              icon: action.icon,
+              label: action.title,
+              size: size,
+              onPressed: () {
+                cancelAndRestartTimer();
+                action.onClicked();
+              },
+            ),
           if (_configuration.enableOverflowMenu)
             _iconButton(
               key: const Key('better_player_more_button'),

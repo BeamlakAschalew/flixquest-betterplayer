@@ -92,6 +92,7 @@ class BetterPlayerControlsConfiguration {
     this.emphasisFontFamily,
     this.onNextEpisodeTap,
     this.quickActions = const [],
+    this.topBarActions = const [],
   });
 
   factory BetterPlayerControlsConfiguration.white() => const BetterPlayerControlsConfiguration(
@@ -390,4 +391,9 @@ class BetterPlayerControlsConfiguration {
   ///provider, Channels, Backup streams) on both the phone and the TV
   ///controls. Anything less frequent belongs in [overflowMenuCustomItems].
   final List<BetterPlayerOverflowMenuItem> quickActions;
+
+  ///Quiet actions the app keeps in reach but out of the way (Report a
+  ///problem): an icon beside the More button on the phone, and a button at
+  ///the end of the TV row, before Settings. They show with the controls.
+  final List<BetterPlayerOverflowMenuItem> topBarActions;
 }

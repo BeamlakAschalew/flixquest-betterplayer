@@ -9,6 +9,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -34,6 +35,11 @@ internal class StreamingDiagnostics(
     private var renderedAtSample = 0
     private var droppedAtSample = 0
     private var skippedAtSample = 0
+
+    // Frames of decoders already released (a source change or a reload
+    // replaces the decoder); the running one is read when asked.
+    private var endedDroppedFrames = 0L
+    private var endedRenderedFrames = 0L
     private val frameSampleRunnable = object : Runnable {
         override fun run() {
             sampleFrames()
@@ -93,6 +99,32 @@ internal class StreamingDiagnostics(
         renderedAtSample = rendered
         droppedAtSample = dropped
         skippedAtSample = skipped
+    }
+
+    override fun onVideoDisabled(eventTime: AnalyticsListener.EventTime, decoderCounters: DecoderCounters) {
+        decoderCounters.ensureUpdated()
+        endedDroppedFrames += decoderCounters.droppedBufferCount
+        endedRenderedFrames += decoderCounters.renderedOutputBufferCount
+    }
+
+    /**
+     * How the picture has played since this player was made, read once when
+     * the app reports a session: nothing here is sampled or polled. Frames
+     * count every decoder the player has used; the bitrate and codec are the
+     * video track playing now, and the bandwidth is ExoPlayer's estimate.
+     * Unknown values are null.
+     */
+    fun playbackStats(): Map<String, Any?> {
+        val counters = player.videoDecoderCounters?.also { it.ensureUpdated() }
+        val format = player.videoFormat
+        return mapOf(
+            "droppedFrames" to endedDroppedFrames + (counters?.droppedBufferCount ?: 0),
+            "renderedFrames" to endedRenderedFrames + (counters?.renderedOutputBufferCount ?: 0),
+            "videoBitrate" to format?.bitrate?.takeIf { it > 0 },
+            "videoCodec" to format?.sampleMimeType,
+            "frameRate" to format?.frameRate?.takeIf { it > 0f }?.toDouble(),
+            "bandwidthEstimate" to bandwidthMeter.bitrateEstimate.takeIf { it > 0 },
+        )
     }
 
     override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
