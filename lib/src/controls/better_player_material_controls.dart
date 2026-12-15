@@ -20,7 +20,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// back, play and forward in the middle, and the timeline at the bottom with
 /// the time left, over a row of labelled actions (speed, lock, episodes,
 /// audio and subtitles, next episode). A live stream drops the timeline and
-/// the seeking for a LIVE badge. Narrow players (portrait, inline) keep only
+/// the seeking for a LIVE badge beside the title. Narrow players (portrait, inline) keep only
 /// the essentials and move the rest into the More panel.
 class BetterPlayerMaterialControls extends StatefulWidget {
   const BetterPlayerMaterialControls({
@@ -499,9 +499,9 @@ class _BetterPlayerMaterialControlsState extends BetterPlayerControlsState<Bette
     if (timeline) {
       firstRow = _timelineRow(trailing: fullscreenButton);
     } else if (compact || fullscreenButton != null) {
+      // A live stream says LIVE once, beside its name in the top bar.
       firstRow = Row(
         children: [
-          if (live && compact) BetterPlayerLiveBadge(label: strings.live),
           const Spacer(),
           ?fullscreenButton,
         ],

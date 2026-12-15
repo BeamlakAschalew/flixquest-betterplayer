@@ -501,7 +501,7 @@ class BetterPlayerSkipGlyph extends StatelessWidget {
   }
 }
 
-/// "LIVE", with a red dot, where a timeline would otherwise be.
+/// "LIVE", with a red dot, beside a live stream's title.
 class BetterPlayerLiveBadge extends StatelessWidget {
   const BetterPlayerLiveBadge({required this.label, this.dotColor = const Color(0xFFE50914), super.key});
 
