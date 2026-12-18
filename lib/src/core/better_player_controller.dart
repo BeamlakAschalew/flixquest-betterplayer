@@ -97,6 +97,10 @@ class BetterPlayerController {
   List<BetterPlayerSubtitlesSource> get betterPlayerSubtitlesSourceList => _betterPlayerSubtitlesSourceList;
   BetterPlayerSubtitlesSource? _betterPlayerSubtitlesSource;
 
+  ///Entries of [_betterPlayerSubtitlesSourceList] read from the HLS / DASH
+  ///playlist. Every load of a playlist lists them again.
+  final Set<BetterPlayerSubtitlesSource> _asmsSubtitlesSources = {};
+
   ///Currently used subtitles source.
   BetterPlayerSubtitlesSource? get betterPlayerSubtitlesSource => _betterPlayerSubtitlesSource;
 
@@ -483,6 +487,7 @@ class BetterPlayerController {
     _betterPlayerResolutionName = betterPlayerDataSource.selectedResolution;
     _subtitleLoadGeneration++;
     _betterPlayerSubtitlesSourceList.clear();
+    _asmsSubtitlesSources.removeWhere((source) => !identical(source, subtitlesSourceToRestore));
     _failedSubtitlesSources.clear();
     _betterPlayerSubtitlesSource = subtitlesSourceToRestore;
     subtitlesLines.clear();
@@ -731,17 +736,17 @@ class BetterPlayerController {
       if (source.useAsmsSubtitles ?? false) {
         final List<BetterPlayerAsmsSubtitle> asmsSubtitles = response.subtitles ?? [];
         for (final asmsSubtitle in asmsSubtitles) {
-          _betterPlayerSubtitlesSourceList.add(
-            BetterPlayerSubtitlesSource(
-              type: BetterPlayerSubtitlesSourceType.network,
-              name: asmsSubtitle.name,
-              urls: asmsSubtitle.realUrls,
-              asmsIsSegmented: asmsSubtitle.isSegmented,
-              asmsSegmentsTime: asmsSubtitle.segmentsTime,
-              asmsSegments: asmsSubtitle.segments,
-              selectedByDefault: asmsSubtitle.isDefault,
-            ),
+          final subtitlesSource = BetterPlayerSubtitlesSource(
+            type: BetterPlayerSubtitlesSourceType.network,
+            name: asmsSubtitle.name,
+            urls: asmsSubtitle.realUrls,
+            asmsIsSegmented: asmsSubtitle.isSegmented,
+            asmsSegmentsTime: asmsSubtitle.segmentsTime,
+            asmsSegments: asmsSubtitle.segments,
+            selectedByDefault: asmsSubtitle.isDefault,
           );
+          _asmsSubtitlesSources.add(subtitlesSource);
+          _betterPlayerSubtitlesSourceList.add(subtitlesSource);
         }
       }
 
@@ -1546,6 +1551,7 @@ class BetterPlayerController {
         videoFormat: hasResolutionFormat ? resolutionFormats![resolutionName] : null,
         clearVideoFormat: hasResolutionFormat && resolutionFormats![resolutionName] == null,
         headers: hasResolutionHeaders ? resolutionHeaders![resolutionName] : null,
+        subtitles: _subtitlesToKeepAcrossResolutions(),
       ),
       subtitlesSourceToRestore: subtitlesSourceToRestore,
       initialPosition: position,
@@ -1561,6 +1567,15 @@ class BetterPlayerController {
       ),
     );
   }
+
+  ///The subtitles listed now, including those added to
+  ///[betterPlayerSubtitlesSourceList] during playback, which the data source
+  ///does not know about. Leaves out what loading the new resolution adds by
+  ///itself: the playlist's own subtitles and the entry that turns them off.
+  List<BetterPlayerSubtitlesSource> _subtitlesToKeepAcrossResolutions() => [
+    for (final source in _betterPlayerSubtitlesSourceList)
+      if (source.type != BetterPlayerSubtitlesSourceType.none && !_asmsSubtitlesSources.contains(source)) source,
+  ];
 
   ///Setup translations for given locale. In normal use cases it shouldn't be
   ///called manually.
