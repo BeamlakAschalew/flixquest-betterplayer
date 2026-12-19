@@ -339,6 +339,11 @@ internal class BetterPlayer(
         } else {
             exoPlayer?.setMediaSource(contentMediaSource)
         }
+        // The player outlives its sources and may still be set to play. Flutter
+        // seeks a source replacing a failed one to the resume point and then
+        // plays it; until then it must not start by itself from its opening,
+        // heard over the old source's last frame.
+        exoPlayer?.playWhenReady = false
         exoPlayer?.prepare()
         result.success(null)
     }
