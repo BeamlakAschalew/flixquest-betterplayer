@@ -257,11 +257,12 @@ abstract class BetterPlayerControlsState<T extends StatefulWidget> extends State
     if (value == null) return false;
     if (value.hasError) return betterPlayerController?.isRecoveringPlayback == true;
     if (value.duration == null && (!value.isPlaying || value.isBuffering)) return true;
+    if (!value.isPlaying) return false;
+    // Playing, but the picture is still the last source's and stays hidden.
+    if (value.isLoadingFirstFrame) return true;
+    if (!value.isBuffering) return false;
     final bufferedEnd = value.buffered.isNotEmpty ? value.buffered.last.end : null;
-    return bufferedEnd != null &&
-        value.isPlaying &&
-        value.isBuffering &&
-        (bufferedEnd - value.position).inMilliseconds < _bufferingInterval;
+    return bufferedEnd == null || (bufferedEnd - value.position).inMilliseconds < _bufferingInterval;
   }
 
   /// Subtitle choices, including the option to turn captions off.

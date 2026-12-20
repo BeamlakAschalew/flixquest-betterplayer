@@ -35,6 +35,7 @@ class VideoPlayerValue {
     this.isErrorRecoverable = true,
     this.isPip = false,
     this.isNetworkAvailable = true,
+    this.awaitingFirstFrame = false,
   });
 
   /// Returns an instance with a `null` [Duration].
@@ -96,6 +97,16 @@ class VideoPlayerValue {
   /// connectivity leave this true.
   final bool isNetworkAvailable;
 
+  /// Whether the surface still holds the last picture of a source that was
+  /// unloaded, because the current one has drawn none yet. It must not be
+  /// shown as the current source's.
+  final bool awaitingFirstFrame;
+
+  /// Whether the current source still has a first picture to come. One that
+  /// is ready with no picture size has sound only: the old picture stays
+  /// hidden, but there is nothing to wait for.
+  bool get isLoadingFirstFrame => awaitingFirstFrame && !(initialized && (size?.isEmpty ?? true));
+
   /// Indicates whether or not the video has been loaded and is ready to play.
   bool get initialized => duration != null;
 
@@ -133,6 +144,7 @@ class VideoPlayerValue {
     double? speed,
     bool? isPip,
     bool? isNetworkAvailable,
+    bool? awaitingFirstFrame,
   }) => VideoPlayerValue(
     duration: duration ?? this.duration,
     size: size ?? this.size,
@@ -148,6 +160,7 @@ class VideoPlayerValue {
     isErrorRecoverable: isErrorRecoverable ?? this.isErrorRecoverable,
     isPip: isPip ?? this.isPip,
     isNetworkAvailable: isNetworkAvailable ?? this.isNetworkAvailable,
+    awaitingFirstFrame: awaitingFirstFrame ?? this.awaitingFirstFrame,
   );
 
   @override
@@ -164,6 +177,7 @@ class VideoPlayerValue {
         'isBuffering: $isBuffering, '
         'volume: $volume, '
         'isNetworkAvailable: $isNetworkAvailable, '
+        'awaitingFirstFrame: $awaitingFirstFrame, '
         'errorDescription: $errorDescription)';
   }
 }
@@ -200,10 +214,18 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
   bool _isDisposed = false;
   late Completer<void> _initializingCompleter;
   String? _activeDataSourceKey;
+
+  /// Moves on with every source set or unloaded, so a source still waiting
+  /// for the player to be created cannot load after it was replaced.
+  int _sourceGeneration = 0;
+  bool _unloaded = false;
   StreamSubscription<dynamic>? _eventSubscription;
 
   bool get _created => _creatingCompleter.isCompleted;
   Duration? _seekPosition;
+
+  /// Whether [unload] took the source away and none has replaced it yet.
+  bool get isUnloaded => _unloaded;
 
   /// This is just exposed for testing. It shouldn't be used by anyone depending
   /// on the plugin.
@@ -222,7 +244,7 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     unawaited(_applyVolume());
 
     void errorListener(Object object) {
-      if (_isDisposed) return;
+      if (_isDisposed || _unloaded) return;
       // Listeners may set up a new source while the error is delivered; the
       // error belongs to the source that was initializing when it arrived.
       final initializing = _initializingCompleter;
@@ -251,10 +273,19 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     _eventSubscription = _videoPlayerPlatform.videoEventsFor(_textureId).listen(_handleEvent, onError: errorListener);
   }
 
+  /// What the player still reports between sources.
+  static const _reportedWithoutSource = <VideoEventType>{
+    VideoEventType.pipStart,
+    VideoEventType.pipStop,
+    VideoEventType.networkUsage,
+    VideoEventType.connectivityChanged,
+  };
+
   void _handleEvent(VideoEvent event) {
     if (_isDisposed) {
       return;
     }
+    if (_unloaded && !_reportedWithoutSource.contains(event.eventType)) return;
     final activeSourceKey = _activeDataSourceKey;
     if (event.key != null && activeSourceKey != null && event.key != activeSourceKey) {
       return;
@@ -271,6 +302,8 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
         if (event.size != null && event.size != value.size) {
           value = value.copyWith(size: event.size);
         }
+      case VideoEventType.firstFrame:
+        if (value.awaitingFirstFrame) value = value.copyWith(awaitingFirstFrame: false);
       case VideoEventType.preRollEnded:
         // The content is not initialized yet: its duration arrives with its
         // own initialized event, which may come later than this one (after
@@ -451,6 +484,8 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
       return;
     }
 
+    final generation = ++_sourceGeneration;
+    _unloaded = false;
     _playPauseGeneration++;
     _timer?.cancel();
     _timer = null;
@@ -460,15 +495,43 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
       isLooping: value.isLooping,
       volume: value.volume,
       isNetworkAvailable: value.isNetworkAvailable,
+      awaitingFirstFrame: value.awaitingFirstFrame,
     );
 
     if (!_creatingCompleter.isCompleted) await _creatingCompleter.future;
+    if (_isDisposed || generation != _sourceGeneration) return;
 
     _activeDataSourceKey = dataSourceDescription.key;
     _initializingCompleter = Completer<void>();
 
     await VideoPlayerPlatform.instance.setDataSource(_textureId, dataSourceDescription);
     return _initializingCompleter.future;
+  }
+
+  /// Stops the current source at once, before its replacement is known: no
+  /// sound, no picture, nothing more reported about it. [value] reads as
+  /// loading, and play, pause and seek do nothing, until a source is set.
+  Future<void> unload() async {
+    if (_isDisposed) return;
+    final generation = ++_sourceGeneration;
+    _unloaded = true;
+    _playPauseGeneration++;
+    _timer?.cancel();
+    _timer = null;
+    _seekPosition = null;
+    value = VideoPlayerValue(
+      duration: null,
+      isLooping: value.isLooping,
+      isBuffering: true,
+      volume: value.volume,
+      isPip: value.isPip,
+      isNetworkAvailable: value.isNetworkAvailable,
+      awaitingFirstFrame: value.awaitingFirstFrame,
+    );
+    if (!_created) return;
+    final reportsFirstFrame = await _videoPlayerPlatform.unload(_textureId);
+    if (_isDisposed || !reportsFirstFrame || generation != _sourceGeneration) return;
+    value = value.copyWith(awaitingFirstFrame: true);
   }
 
   @override
@@ -492,6 +555,7 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
   /// has been sent to the platform, not when playback itself is totally
   /// finished.
   Future<void> play() async {
+    if (_unloaded) return;
     value = value.copyWith(isPlaying: true);
     await _applyPlayPause();
   }
@@ -505,6 +569,7 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
 
   /// Pauses the video.
   Future<void> pause() async {
+    if (_unloaded) return;
     value = value.copyWith(isPlaying: false);
     await _applyPlayPause();
   }
@@ -614,6 +679,7 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
   /// If [moment] is outside of the video's full range it will be automatically
   /// and silently clamped.
   Future<void> seekTo(Duration? position) async {
+    if (_unloaded) return;
     _timer?.cancel();
     bool isPlaying = value.isPlaying;
     final int positionInMs = value.position.inMilliseconds;

@@ -115,6 +115,14 @@ abstract class VideoPlayerPlatform {
     throw UnimplementedError('skipPreRoll() has not been implemented.');
   }
 
+  /// Stops the current source and lets go of it, keeping the player for the
+  /// next one. Completes with whether the platform will report
+  /// [VideoEventType.firstFrame] once the next source draws its first picture;
+  /// until then the surface still holds the old source's last one.
+  Future<bool> unload(int? textureId) {
+    throw UnimplementedError('unload() has not been implemented.');
+  }
+
   /// Sets the volume to a range between 0.0 and 1.0.
   Future<void> setVolume(int? textureId, double volume) {
     throw UnimplementedError('setVolume() has not been implemented.');
@@ -484,6 +492,9 @@ enum VideoEventType {
 
   /// The decoded video size changed, for example after an adaptive quality switch.
   videoSizeChanged,
+
+  /// The current source drew its first picture.
+  firstFrame,
 
   /// The playback has ended.
   completed,

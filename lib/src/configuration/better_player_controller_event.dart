@@ -12,6 +12,9 @@ enum BetterPlayerControllerEvent {
   ///New data source has been set.
   setupDataSource,
 
+  ///The data source was taken away; another will follow.
+  unloadDataSource,
+
   ///Video has started.
   play,
 

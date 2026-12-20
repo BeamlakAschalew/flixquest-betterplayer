@@ -702,6 +702,9 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
 
   bool get _isLive => widget.controller.isLiveStream();
 
+  bool get _loading =>
+      _value.isBuffering || _recovering || (_value.isLoadingFirstFrame && _value.isPlaying && !_value.hasError);
+
   Duration get _bufferedEnd {
     if (_value.buffered.isEmpty) return Duration.zero;
     return _value.buffered.last.end;
@@ -724,7 +727,7 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
           children: <Widget>[
             _buildControls(),
             // A failure the player is still recovering from shows as loading.
-            if (_value.isBuffering || _recovering)
+            if (_loading)
               const Center(
                 child: SizedBox(
                   width: 44,
@@ -734,7 +737,7 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
               ),
             if (!_value.isNetworkAvailable &&
                 widget.controller.streamsOverNetwork &&
-                (_value.isBuffering || _recovering))
+                _loading)
               _buildNetworkWait(),
             if (_value.hasError && !_recovering) _buildError(),
             if (_menu case final menu?)

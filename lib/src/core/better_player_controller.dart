@@ -392,6 +392,26 @@ class BetterPlayerController {
   Future setupDataSource(BetterPlayerDataSource betterPlayerDataSource, {Duration? initialPosition}) =>
       _setupDataSourceWithSubtitle(betterPlayerDataSource, initialPosition: initialPosition);
 
+  /// Takes the current source away before the next one is known, for example
+  /// while another channel's stream is being looked up. Its picture and sound
+  /// stop at once, a setup still running is dropped, and the controls show
+  /// loading until the next [setupDataSource].
+  Future<void> unloadDataSource() async {
+    if (_disposed) return;
+    _dataSourceSetupGeneration++;
+    _preRollActiveNotifier.value = false;
+    _cancelNetworkRecovery(clearSavedPosition: true);
+    _setRecoveringPlayback(false);
+    _subtitleLoadGeneration++;
+    subtitlesLines.clear();
+    renderedSubtitle = null;
+    _wasPlayingBeforePause = null;
+    _hasCurrentDataSourceStarted = false;
+    _hasCurrentDataSourceInitialized = false;
+    _postControllerEvent(BetterPlayerControllerEvent.unloadDataSource);
+    await videoPlayerController?.unload();
+  }
+
   /// Updates resolution and subtitle metadata without reloading the native
   /// media source. This is used for background server/size enrichment.
   void updateDataSourceMetadata({
@@ -1100,6 +1120,7 @@ class BetterPlayerController {
     if (videoPlayerController == null) {
       throw StateError('The data source has not been initialized');
     }
+    if (videoPlayerController!.isUnloaded) return;
 
     if (_appLifecycleState == AppLifecycleState.resumed) {
       await videoPlayerController!.play();
@@ -1124,6 +1145,7 @@ class BetterPlayerController {
     if (videoPlayerController == null) {
       throw StateError('The data source has not been initialized');
     }
+    if (videoPlayerController!.isUnloaded) return;
 
     await videoPlayerController!.pause();
     _postEvent(BetterPlayerEvent(BetterPlayerEventType.pause));

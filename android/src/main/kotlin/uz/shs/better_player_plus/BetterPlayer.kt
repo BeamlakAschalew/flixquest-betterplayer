@@ -778,6 +778,10 @@ internal class BetterPlayer(
                 eventSink.success(event)
             }
 
+            override fun onRenderedFirstFrame() {
+                eventSink.success(mapOf("event" to "firstFrame", "key" to key))
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> {
@@ -1001,6 +1005,23 @@ internal class BetterPlayer(
 
     fun pause() {
         exoPlayer?.playWhenReady = false
+    }
+
+    /**
+     * Stops the source and its downloads, keeping the player and its surface
+     * for the next one. The surface still holds the last picture until the
+     * next source's "firstFrame".
+     */
+    fun unload() {
+        isInitialized = false
+        hasPreRollSequence = false
+        pendingSkipEndMs = null
+        resetSegmentSkips()
+        exoPlayer?.run {
+            playWhenReady = false
+            stop()
+            clearMediaItems()
+        }
     }
 
     /** Advances a pre-roll sequence to its content; a no-op otherwise. */

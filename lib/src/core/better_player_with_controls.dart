@@ -233,6 +233,7 @@ class _BetterPlayerAmbientGlow extends StatelessWidget {
               betterPlayerController.hasCurrentDataSourceStarted &&
               value.initialized &&
               !value.hasError &&
+              !value.awaitingFirstFrame &&
               sourceSize != null;
 
           return AnimatedSwitcher(
@@ -385,7 +386,8 @@ class _BetterPlayerVideoFitWidgetState extends State<_BetterPlayerVideoFitWidget
           });
         }
       }
-      if (event == BetterPlayerControllerEvent.setupDataSource) {
+      if (event == BetterPlayerControllerEvent.setupDataSource ||
+          event == BetterPlayerControllerEvent.unloadDataSource) {
         setState(() {
           _started = false;
         });
@@ -411,7 +413,19 @@ class _BetterPlayerVideoFitWidgetState extends State<_BetterPlayerVideoFitWidget
               child: SizedBox(
                 width: max(1, controller!.value.size?.width ?? 1.0),
                 height: max(1, controller!.value.size?.height ?? 1.0),
-                child: VideoPlayer(controller),
+                child: ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: controller!,
+                  builder: (_, value, video) => Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      video!,
+                      // The surface keeps the last source's final picture
+                      // until this one draws its first.
+                      if (value.awaitingFirstFrame) const ColoredBox(color: Color(0xFF000000)),
+                    ],
+                  ),
+                  child: VideoPlayer(controller),
+                ),
               ),
             ),
           ),

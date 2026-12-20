@@ -314,6 +314,12 @@ class BetterPlayerPlugin : FlutterPlugin, ActivityAware, MethodCallHandler {
                 result.success(null)
             }
 
+            UNLOAD_METHOD -> {
+                castManager?.pause(textureId)
+                player.unload()
+                result.success(true)
+            }
+
             SKIP_PRE_ROLL_METHOD -> {
                 player.skipPreRoll()
                 result.success(null)
@@ -949,6 +955,7 @@ class BetterPlayerPlugin : FlutterPlugin, ActivityAware, MethodCallHandler {
         private const val SET_VOLUME_METHOD = "setVolume"
         private const val PLAY_METHOD = "play"
         private const val PAUSE_METHOD = "pause"
+        private const val UNLOAD_METHOD = "unload"
         private const val SKIP_PRE_ROLL_METHOD = "skipPreRoll"
         private const val SEEK_TO_METHOD = "seekTo"
         private const val POSITION_METHOD = "position"

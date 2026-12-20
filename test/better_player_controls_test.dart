@@ -50,6 +50,33 @@ void main() {
     expect(find.byKey(const Key('better_player_selection_progress')), findsNothing);
   });
 
+  testWidgets('a stalled picture shows a spinner even with nothing buffered', (WidgetTester tester) async {
+    final videoController = MockVideoPlayerController();
+    mockController.videoPlayerController = videoController;
+    await mockController.setupDataSource(BetterPlayerDataSource.network('https://example.com/live.m3u8'));
+    await tester.pumpWidget(
+      _wrapWidget(
+        BetterPlayerControllerProvider(
+          controller: mockController,
+          child: BetterPlayerMaterialControls(
+            onControlsVisibilityChanged: (_) {},
+            onFullScreenChanged: (_) {},
+            controlsConfiguration: mockController.betterPlayerControlsConfiguration,
+          ),
+        ),
+      ),
+    );
+    final controls = tester.state<BetterPlayerControlsState>(find.byType(BetterPlayerMaterialControls));
+    final playing = VideoPlayerValue(duration: const Duration(seconds: 10), isPlaying: true);
+
+    expect(controls.isLoading(playing), isFalse);
+    expect(controls.isLoading(playing.copyWith(isBuffering: true)), isTrue);
+    final hidden = playing.copyWith(awaitingFirstFrame: true, size: const Size(1280, 720));
+    expect(controls.isLoading(hidden), isTrue);
+    expect(controls.isLoading(hidden.copyWith(size: Size.zero)), isFalse, reason: 'sound only');
+    expect(controls.isLoading(playing.copyWith(isPlaying: false, isBuffering: true)), isFalse);
+  });
+
   testWidgets('quality menu keeps external resolutions when adaptive tracks exist', (WidgetTester tester) async {
     final videoController = MockVideoPlayerController();
     mockController = BetterPlayerMockController(

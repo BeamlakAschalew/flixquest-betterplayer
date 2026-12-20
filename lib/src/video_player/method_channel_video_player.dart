@@ -136,6 +136,17 @@ class MethodChannelVideoPlayer extends VideoPlayerPlatform {
       _channel.invokeMethod<void>('skipPreRoll', <String, dynamic>{'textureId': textureId});
 
   @override
+  Future<bool> unload(int? textureId) async {
+    try {
+      return await _channel.invokeMethod<bool>('unload', <String, dynamic>{'textureId': textureId}) ?? false;
+    } on MissingPluginException {
+      // Platforms that only pause, such as iOS.
+      await pause(textureId);
+      return false;
+    }
+  }
+
+  @override
   Future<void> setVolume(int? textureId, double volume) =>
       _channel.invokeMethod<void>('setVolume', <String, dynamic>{'textureId': textureId, 'volume': volume});
 
@@ -316,6 +327,8 @@ class MethodChannelVideoPlayer extends VideoPlayerPlatform {
               key: key,
               preRollEndReason: map['reason'] as String? ?? 'completed',
             );
+          case 'firstFrame':
+            return VideoEvent(eventType: VideoEventType.firstFrame, key: key);
           case 'completed':
             return VideoEvent(eventType: VideoEventType.completed, key: key);
           case 'bufferingUpdate':
