@@ -439,7 +439,8 @@ abstract class BetterPlayerControlsState<T extends StatefulWidget> extends State
           selected: selected,
           onTap: () {
             _closeSheet();
-            controller.setResolution(url, name: name);
+            // A failure is shown as the player's error.
+            controller.setResolution(url, name: name).ignore();
           },
         ),
       );

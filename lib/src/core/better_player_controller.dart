@@ -1236,8 +1236,11 @@ class BetterPlayerController {
   }
 
   /// A seek request from a control: the [playbackInterceptor] decides first.
+  /// Ignored while no source is ready, as when a TV remote's scrub is applied
+  /// just after the source was replaced.
   Future<void> requestSeekTo(Duration moment) async {
     if (playbackInterceptor?.onSeekRequested(this, moment) == true) return;
+    if (videoPlayerController?.value.duration == null) return;
     await seekTo(moment);
   }
 
@@ -1517,7 +1520,7 @@ class BetterPlayerController {
     if (_isAutomaticPlayPauseHandled()) {
       if (betterPlayerConfiguration.playerVisibilityChangedBehavior != null) {
         betterPlayerConfiguration.playerVisibilityChangedBehavior!(visibilityFraction);
-      } else {
+      } else if (videoPlayerController != null) {
         if (visibilityFraction == 0) {
           _wasPlayingBeforePause ??= isPlaying();
           pause();
@@ -2068,7 +2071,8 @@ class BetterPlayerController {
         value.isErrorRecoverable &&
         _betterPlayerDataSource?.liveStream != true &&
         streamsOverNetwork) {
-      unawaited(retryDataSource());
+      // A failure is shown as the player's error.
+      retryDataSource().ignore();
     }
   }
 

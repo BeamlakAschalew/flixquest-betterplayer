@@ -503,6 +503,9 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
 
     _activeDataSourceKey = dataSourceDescription.key;
     _initializingCompleter = Completer<void>();
+    // The source can fail before the platform call below returns, when nothing
+    // listens yet. The caller still gets the error from the returned future.
+    _initializingCompleter.future.ignore();
 
     await VideoPlayerPlatform.instance.setDataSource(_textureId, dataSourceDescription);
     return _initializingCompleter.future;

@@ -591,7 +591,11 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
           icon: PhosphorIcons.monitorPlay(),
           selected: selected,
           onSelected: () async {
-            await widget.controller.setResolution(url, name: name);
+            try {
+              await widget.controller.setResolution(url, name: name);
+            } catch (_) {
+              // Shown as the player's error.
+            }
             if (mounted) _closeMenu();
           },
         ),
