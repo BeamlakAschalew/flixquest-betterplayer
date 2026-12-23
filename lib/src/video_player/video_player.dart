@@ -222,6 +222,9 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
   StreamSubscription<dynamic>? _eventSubscription;
 
   bool get _created => _creatingCompleter.isCompleted;
+
+  /// Completes once the platform has a player to talk to.
+  Future<void> get created => _creatingCompleter.future;
   Duration? _seekPosition;
 
   /// Whether [unload] took the source away and none has replaced it yet.

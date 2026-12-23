@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:better_player_plus/src/configuration/better_player_controller_event.dart';
+import 'package:better_player_plus/src/core/better_player_source_loading.dart';
 import 'package:better_player_plus/src/core/better_player_utils.dart';
 import 'package:better_player_plus/src/subtitles/better_player_subtitle.dart';
 import 'package:better_player_plus/src/subtitles/better_player_subtitles_factory.dart';
@@ -37,7 +38,6 @@ class BetterPlayerController {
   static const String _sourceKeyParameter = 'sourceKey';
   static const String _bytesParameter = 'bytes';
   static const String _totalBytesParameter = 'totalBytes';
-  static const String _authorizationHeader = 'Authorization';
 
   ///General configuration used in controller instance.
   final BetterPlayerConfiguration betterPlayerConfiguration;
@@ -189,37 +189,10 @@ class BetterPlayerController {
   ///pinning one of its variants. Providers that only hand out a master
   ///playlist get their resolutions this way, and the stream's own track list
   ///then repeats those entries.
-  bool get hasResolutionVariantsForCurrentStream {
-    final source = _betterPlayerDataSource;
-    final resolutions = source?.resolutions;
-    if (source == null || resolutions == null || !_isDataSourceAsms(source)) return false;
-    return resolutions.values.where((url) => url == source.url).length > 1;
-  }
+  bool get hasResolutionVariantsForCurrentStream => _betterPlayerDataSource?.hasResolutionVariants ?? false;
 
-  ///The variant track that resolution [name] stands for, when it is one of the
-  ///[hasResolutionVariantsForCurrentStream] entries. An "Auto" entry, or one
-  ///without a height, is the adaptive track. A height the stream lacks falls
-  ///back to the closest variant below it, or the lowest one.
-  BetterPlayerAsmsTrack? _variantTrackForResolution(String? name) {
-    final source = _betterPlayerDataSource;
-    if (name == null || source == null || !hasResolutionVariantsForCurrentStream) return null;
-    if (source.resolutions![name] != source.url) return null;
-    final label = source.resolutionDisplayNames?[name] ?? name;
-    final height = BetterPlayerUtils.isAutomaticQualityLabel(label)
-        ? null
-        : BetterPlayerUtils.resolutionHeightFromLabel(label);
-    if (height == null) return BetterPlayerAsmsTrack.defaultTrack();
-
-    final variants = _betterPlayerAsmsTracks.where((track) => (track.height ?? 0) > 0).toList();
-    if (variants.isEmpty) return BetterPlayerAsmsTrack.defaultTrack();
-    BetterPlayerAsmsTrack best(Iterable<BetterPlayerAsmsTrack> tracks, int Function(BetterPlayerAsmsTrack) score) =>
-        tracks.reduce((a, b) => score(b) > score(a) ? b : a);
-    final exact = variants.where((track) => track.height == height);
-    if (exact.isNotEmpty) return best(exact, (track) => track.bitrate ?? 0);
-    final below = variants.where((track) => track.height! < height);
-    if (below.isNotEmpty) return best(below, (track) => track.height! * 100000000 + (track.bitrate ?? 0));
-    return best(variants, (track) => -(track.height! * 100000000) + (track.bitrate ?? 0));
-  }
+  BetterPlayerAsmsTrack? _variantTrackForResolution(String? name) =>
+      _betterPlayerDataSource?.variantTrack(name, _betterPlayerAsmsTracks);
 
   ///Timer for next video. Used in playlist.
   Timer? _nextVideoTimer;
@@ -388,9 +361,13 @@ class BetterPlayerController {
     return betterPLayerControllerProvider.controller;
   }
 
-  ///Setup new data source in Better Player.
-  Future setupDataSource(BetterPlayerDataSource betterPlayerDataSource, {Duration? initialPosition}) =>
-      _setupDataSourceWithSubtitle(betterPlayerDataSource, initialPosition: initialPosition);
+  ///Setup new data source in Better Player. The controller's first source can
+  ///play on from a [warmUp] of it, which is the controller's from here on.
+  Future setupDataSource(
+    BetterPlayerDataSource betterPlayerDataSource, {
+    Duration? initialPosition,
+    BetterPlayerWarmUp? warmUp,
+  }) => _setupDataSourceWithSubtitle(betterPlayerDataSource, initialPosition: initialPosition, warmUp: warmUp);
 
   /// Takes the current source away before the next one is known, for example
   /// while another channel's stream is being looked up. Its picture and sound
@@ -479,6 +456,7 @@ class BetterPlayerController {
     BetterPlayerDataSource? preRollDataSource,
     Duration contentStartPosition = Duration.zero,
     Duration? initialPosition,
+    BetterPlayerWarmUp? warmUp,
   }) async {
     final setupGeneration = ++_dataSourceSetupGeneration;
     _preRollActiveNotifier.value = preRollDataSource != null;
@@ -513,10 +491,14 @@ class BetterPlayerController {
     subtitlesLines.clear();
 
     ///Build videoPlayerController if null
-    if (videoPlayerController == null) {
-      videoPlayerController = VideoPlayerController(
-        bufferingConfiguration: betterPlayerDataSource.bufferingConfiguration,
-      );
+    BetterPlayerWarmUp? takenWarmUp;
+    if (videoPlayerController != null) {
+      warmUp?.dispose();
+    } else {
+      final warmPlayer = warmUp?.takePlayer(betterPlayerDataSource);
+      if (warmPlayer != null) takenWarmUp = warmUp;
+      videoPlayerController =
+          warmPlayer ?? VideoPlayerController(bufferingConfiguration: betterPlayerDataSource.bufferingConfiguration);
       videoPlayerController?.addListener(_onVideoPlayerChanged);
       if (_autoPictureInPicture) {
         unawaited(videoPlayerController?.setAutoPictureInPicture(true));
@@ -536,7 +518,7 @@ class BetterPlayerController {
       _betterPlayerSubtitlesSourceList.add(subtitlesSourceToRestore);
     }
 
-    final asmsSetup = _isDataSourceAsms(betterPlayerDataSource)
+    final asmsSetup = betterPlayerDataSource.isAsms
         ? _setupAsmsDataSource(betterPlayerDataSource, setupGeneration)
         : null;
     Future<void>? suppliedSubtitleSetup;
@@ -551,6 +533,7 @@ class BetterPlayerController {
       contentStartPosition: contentStartPosition,
       initialPosition: initialPosition,
       setupGeneration: setupGeneration,
+      warmUp: takenWarmUp,
     );
     if (setupGeneration != _dataSourceSetupGeneration) return;
     final castConfiguration = betterPlayerDataSource.castConfiguration;
@@ -569,8 +552,12 @@ class BetterPlayerController {
     }
     // Keep the named source selected: clearing it left a provider "Auto"
     // source unchecked beside a second, checked Auto row from the stream.
+    // What a warm-up loaded is at the quality it was held to: lifting that,
+    // even for a moment, would throw it away.
     _selectTrack(
-      _variantTrackForResolution(_betterPlayerResolutionName) ?? BetterPlayerAsmsTrack.defaultTrack(),
+      _variantTrackForResolution(_betterPlayerResolutionName) ??
+          takenWarmUp?.pinnedTrack ??
+          BetterPlayerAsmsTrack.defaultTrack(),
       keepResolution: true,
     );
   }
@@ -730,18 +717,11 @@ class BetterPlayerController {
     }
   }
 
-  ///Check if given [betterPlayerDataSource] is HLS / DASH-type data source.
-  bool _isDataSourceAsms(BetterPlayerDataSource betterPlayerDataSource) =>
-      (BetterPlayerAsmsUtils.isDataSourceHls(betterPlayerDataSource.url) ||
-          betterPlayerDataSource.videoFormat == BetterPlayerVideoFormat.hls) ||
-      (BetterPlayerAsmsUtils.isDataSourceDash(betterPlayerDataSource.url) ||
-          betterPlayerDataSource.videoFormat == BetterPlayerVideoFormat.dash);
-
   ///Configure HLS / DASH data source based on provided data source and configuration.
   ///This method configures tracks, subtitles and audio tracks from given
   ///master playlist.
   Future _setupAsmsDataSource(BetterPlayerDataSource source, int setupGeneration) async {
-    final String? data = await BetterPlayerAsmsUtils.getDataFromUrl(source.url, _getHeaders(source));
+    final String? data = await BetterPlayerAsmsUtils.getDataFromUrl(source.url, source.requestHeaders);
     if (setupGeneration != _dataSourceSetupGeneration) return;
     if (data != null) {
       final BetterPlayerAsmsDataHolder response = await BetterPlayerAsmsUtils.parse(data, source.url);
@@ -771,7 +751,7 @@ class BetterPlayerController {
       }
 
       ///Load audio tracks
-      if ((source.useAsmsAudioTracks ?? false) && _isDataSourceAsms(source)) {
+      if ((source.useAsmsAudioTracks ?? false) && source.isAsms) {
         _betterPlayerAsmsAudioTracks = response.audios ?? [];
         _betterPlayerAsmsAudioTrack = _betterPlayerAsmsAudioTracks?.firstWhereOrNull(
           (audioTrack) => audioTrack.isDefault,
@@ -919,24 +899,6 @@ class BetterPlayerController {
     }
   }
 
-  ///Get VideoFormat from BetterPlayerVideoFormat (adapter method which translates
-  ///to video_player supported format).
-  VideoFormat? _getVideoFormat(BetterPlayerVideoFormat? betterPlayerVideoFormat) {
-    if (betterPlayerVideoFormat == null) {
-      return null;
-    }
-    switch (betterPlayerVideoFormat) {
-      case BetterPlayerVideoFormat.dash:
-        return VideoFormat.dash;
-      case BetterPlayerVideoFormat.hls:
-        return VideoFormat.hls;
-      case BetterPlayerVideoFormat.ss:
-        return VideoFormat.ss;
-      case BetterPlayerVideoFormat.other:
-        return VideoFormat.other;
-    }
-  }
-
   ///Internal method which invokes videoPlayerController source setup.
   Future _setupDataSource(
     BetterPlayerDataSource betterPlayerDataSource, {
@@ -945,50 +907,21 @@ class BetterPlayerController {
     Duration? initialPosition,
     int? setupGeneration,
     bool? resumePlayback,
+    BetterPlayerWarmUp? warmUp,
   }) async {
-    final isLive = betterPlayerDataSource.liveStream == true;
     final notification = betterPlayerDataSource.notificationConfiguration;
     switch (betterPlayerDataSource.type) {
       case BetterPlayerDataSourceType.network:
-        await videoPlayerController?.setNetworkDataSource(
-          betterPlayerDataSource.url,
-          headers: _getHeaders(betterPlayerDataSource),
-          // Live manifests are mutable and must always be reloaded upstream.
-          useCache: !isLive && (betterPlayerDataSource.cacheConfiguration?.useCache ?? false),
-          maxCacheSize: betterPlayerDataSource.cacheConfiguration?.maxCacheSize ?? 0,
-          maxCacheFileSize: betterPlayerDataSource.cacheConfiguration?.maxCacheFileSize ?? 0,
-          // Android uses the FlixQuest offline cache key to select a local
-          // Media3 source. Never let a live source accidentally select it.
-          cacheKey: isLive ? null : betterPlayerDataSource.cacheConfiguration?.key,
-          showNotification: notification?.showNotification,
-          title: notification?.title,
-          author: notification?.author,
-          imageUrl: notification?.imageUrl,
-          notificationChannelName: notification?.notificationChannelName,
-          overriddenDuration: betterPlayerDataSource.overriddenDuration,
-          formatHint: _getVideoFormat(betterPlayerDataSource.videoFormat),
-          licenseUrl: betterPlayerDataSource.drmConfiguration?.licenseUrl,
-          certificateUrl: betterPlayerDataSource.drmConfiguration?.certificateUrl,
-          drmHeaders: betterPlayerDataSource.drmConfiguration?.headers,
-          activityName: notification?.activityName,
-          clearKey: betterPlayerDataSource.drmConfiguration?.clearKey,
-          videoExtension: betterPlayerDataSource.videoExtension,
-          isLive: isLive,
-          preRollDataSource: preRollDataSource == null
-              ? null
-              : DataSource(
-                  sourceType: DataSourceType.network,
-                  uri: preRollDataSource.url,
-                  formatHint: _getVideoFormat(preRollDataSource.videoFormat),
-                  headers: preRollDataSource.headers,
-                  useCache: preRollDataSource.cacheConfiguration?.useCache ?? false,
-                  maxCacheSize: preRollDataSource.cacheConfiguration?.maxCacheSize,
-                  maxCacheFileSize: preRollDataSource.cacheConfiguration?.maxCacheFileSize,
-                  cacheKey: preRollDataSource.cacheConfiguration?.key,
-                  videoExtension: preRollDataSource.videoExtension,
-                ),
-          contentStartPosition: contentStartPosition,
-        );
+        final player = videoPlayerController;
+        if (warmUp != null) {
+          await warmUp.loaded;
+        } else if (player != null) {
+          await betterPlayerDataSource.loadInto(
+            player,
+            preRoll: preRollDataSource,
+            contentStartPosition: contentStartPosition,
+          );
+        }
 
       case BetterPlayerDataSourceType.file:
         final file = File(betterPlayerDataSource.url);
@@ -1034,7 +967,7 @@ class BetterPlayerController {
     if (setupGeneration != null && setupGeneration != _dataSourceSetupGeneration) {
       return;
     }
-    await _initializeVideo(initialPosition: initialPosition, resumePlayback: resumePlayback);
+    await _initializeVideo(initialPosition: initialPosition, resumePlayback: resumePlayback, warmUp: warmUp);
   }
 
   ///Create file from provided list of bytes. File will be created in temporary
@@ -1048,18 +981,20 @@ class BetterPlayerController {
 
   ///Initializes video based on configuration. Invoke actions which need to be
   ///run on player start.
-  Future _initializeVideo({Duration? initialPosition, bool? resumePlayback}) async {
+  Future _initializeVideo({Duration? initialPosition, bool? resumePlayback, BetterPlayerWarmUp? warmUp}) async {
     setLooping(betterPlayerConfiguration.looping);
     _videoEventStreamSubscription?.cancel();
     _videoEventStreamSubscription = null;
 
     _videoEventStreamSubscription = videoPlayerController?.videoEventStreamController.stream.listen(_handleVideoEvent);
+    final warmUpBytes = warmUp?.takeNetworkBytes() ?? 0;
+    if (warmUpBytes > 0) _addNetworkUsage(warmUpBytes);
 
     // Apply the requested position before autoplay. Seeking after play has
     // already started causes a visible jump back to zero (or forward to a
     // resume point) during the first seconds of playback.
-    final startAt = initialPosition ?? betterPlayerConfiguration.startAt;
-    if (startAt != null && startAt != Duration.zero) {
+    final startAt = initialPosition ?? betterPlayerConfiguration.startAt ?? Duration.zero;
+    if (startAt != (warmUp?.startPosition ?? Duration.zero)) {
       await seekTo(startAt);
     }
 
@@ -2125,19 +2060,6 @@ class BetterPlayerController {
   ///Clear all cached data. Video player controller must be initialized to
   ///clear the cache.
   Future<void> clearCache() async => VideoPlayerController.clearCache();
-
-  ///Build headers map that will be used to setup video player controller. Apply
-  ///DRM headers if available.
-  Map<String, String?> _getHeaders([BetterPlayerDataSource? source]) {
-    final dataSource = source ?? _betterPlayerDataSource;
-    if (dataSource == null) return <String, String?>{};
-    final headers = <String, String?>{...?dataSource.headers};
-    if (dataSource.drmConfiguration?.drmType == BetterPlayerDrmType.token &&
-        dataSource.drmConfiguration?.token != null) {
-      headers[_authorizationHeader] = dataSource.drmConfiguration!.token!;
-    }
-    return headers;
-  }
 
   ///PreCache a video. On Android, the future succeeds when
   ///the requested size, specified in
