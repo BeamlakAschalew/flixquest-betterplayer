@@ -294,10 +294,11 @@ class _BetterPlayerGestureHandlerState extends State<BetterPlayerGestureHandler>
     final size = _viewportSize;
     if (size.isEmpty) return null;
 
-    final edgeFraction = (widget.isFullScreen
-            ? widget.configuration.doubleTapSeekAreaWidthPercentage
-            : widget.configuration.doubleTapSeekAreaWidthPercentageNonFullscreen)
-        .clamp(0.15, 0.5);
+    final edgeFraction =
+        (widget.isFullScreen
+                ? widget.configuration.doubleTapSeekAreaWidthPercentage
+                : widget.configuration.doubleTapSeekAreaWidthPercentageNonFullscreen)
+            .clamp(0.15, 0.5);
     final backward = position.dx <= size.width * edgeFraction;
     final forward = position.dx >= size.width * (1 - edgeFraction);
     if (!backward && !forward) return null;

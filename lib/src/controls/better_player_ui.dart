@@ -255,10 +255,7 @@ ThemeData betterPlayerPanelTheme(ThemeData inherited, {bool dark = false}) {
   );
   final radius = BorderRadius.circular(8);
   return inherited.copyWith(
-    extensions: [
-      ...inherited.extensions.values.where((extension) => extension is! BetterPlayerPanelColors),
-      colors,
-    ],
+    extensions: [...inherited.extensions.values.where((extension) => extension is! BetterPlayerPanelColors), colors],
     colorScheme: scheme,
     canvasColor: colors.panel,
     scaffoldBackgroundColor: colors.panel,

@@ -92,9 +92,7 @@ void main() {
             'video.m3u8\n',
           );
         } else {
-          request.response.write(
-            '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nsubs.vtt\n#EXT-X-ENDLIST\n',
-          );
+          request.response.write('#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nsubs.vtt\n#EXT-X-ENDLIST\n');
         }
         await request.response.close();
       });

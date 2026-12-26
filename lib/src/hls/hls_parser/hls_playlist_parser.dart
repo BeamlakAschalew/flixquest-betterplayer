@@ -121,10 +121,7 @@ class HlsPlaylistParser {
         .toList();
 
     if (lineList.isEmpty) {
-      throw UnrecognizedInputFormatException(
-        'Input playlist is empty or contains only whitespace.',
-        uri,
-      );
+      throw UnrecognizedInputFormatException('Input playlist is empty or contains only whitespace.', uri);
     }
 
     if (!_checkPlaylistHeader(lineList[0])) {

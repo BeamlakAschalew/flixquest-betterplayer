@@ -13,10 +13,7 @@ void main() {
     const configuration = BetterPlayerConfiguration(autoDetectFullscreenAspectRatio: true);
 
     expect(configuration.copyWith().autoDetectFullscreenAspectRatio, isTrue);
-    expect(
-      configuration.copyWith(autoDetectFullscreenAspectRatio: false).autoDetectFullscreenAspectRatio,
-      isFalse,
-    );
+    expect(configuration.copyWith(autoDetectFullscreenAspectRatio: false).autoDetectFullscreenAspectRatio, isFalse);
   });
 
   test('ambient glow can be toggled without rebuilding the controller', () {

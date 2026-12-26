@@ -70,11 +70,7 @@ void main() {
 
   testWidgets('tapping the time switches it and reports each choice', (tester) async {
     final reported = <int>[];
-    await pumpControls(
-      tester,
-      mode: BetterPlayerControlsConfiguration.timeModeRemaining,
-      onChanged: reported.add,
-    );
+    await pumpControls(tester, mode: BetterPlayerControlsConfiguration.timeModeRemaining, onChanged: reported.add);
 
     await tapTime(tester);
     expect(timeLabel(tester), '40:00');

@@ -14,10 +14,10 @@ class BetterPlayerPlaybackStats {
   /// Reads the platform's answer, ignoring anything of the wrong type.
   factory BetterPlayerPlaybackStats.fromMap(Map<Object?, Object?> map) {
     int? integer(String key) => switch (map[key]) {
-          final int value => value,
-          final double value => value.round(),
-          _ => null,
-        };
+      final int value => value,
+      final double value => value.round(),
+      _ => null,
+    };
     final codec = map['videoCodec'];
     final frameRate = map['frameRate'];
     return BetterPlayerPlaybackStats(

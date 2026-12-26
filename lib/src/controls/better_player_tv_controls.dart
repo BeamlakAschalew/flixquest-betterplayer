@@ -739,10 +739,7 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
                 ),
               ),
-            if (!_value.isNetworkAvailable &&
-                widget.controller.streamsOverNetwork &&
-                _loading)
-              _buildNetworkWait(),
+            if (!_value.isNetworkAvailable && widget.controller.streamsOverNetwork && _loading) _buildNetworkWait(),
             if (_value.hasError && !_recovering) _buildError(),
             if (_menu case final menu?)
               BetterPlayerTvMenu(

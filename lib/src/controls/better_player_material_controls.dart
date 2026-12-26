@@ -200,10 +200,8 @@ class _BetterPlayerMaterialControlsState extends BetterPlayerControlsState<Bette
 
   static const _textShadow = [Shadow(color: Colors.black54, blurRadius: 8)];
 
-  TextStyle get _timeStyle => _emphasis(13).copyWith(
-    fontFeatures: const [FontFeature.tabularFigures()],
-    shadows: _textShadow,
-  );
+  TextStyle get _timeStyle =>
+      _emphasis(13).copyWith(fontFeatures: const [FontFeature.tabularFigures()], shadows: _textShadow);
 
   // ---------------------------------------------------------------------------
   // Layout
@@ -511,20 +509,12 @@ class _BetterPlayerMaterialControlsState extends BetterPlayerControlsState<Bette
       firstRow = _timelineRow(trailing: fullscreenButton);
     } else if (compact || fullscreenButton != null) {
       // A live stream says LIVE once, beside its name in the top bar.
-      firstRow = Row(
-        children: [
-          const Spacer(),
-          ?fullscreenButton,
-        ],
-      );
+      firstRow = Row(children: [const Spacer(), ?fullscreenButton]);
     } else {
       firstRow = const SizedBox.shrink();
     }
     if (compact) return firstRow;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [firstRow, const SizedBox(height: 4), _actionRow()],
-    );
+    return Column(mainAxisSize: MainAxisSize.min, children: [firstRow, const SizedBox(height: 4), _actionRow()]);
   }
 
   Widget _timelineRow({Widget? trailing}) {

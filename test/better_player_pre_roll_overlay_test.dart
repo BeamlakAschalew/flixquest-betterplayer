@@ -112,7 +112,6 @@ void main() {
     expect(videoController.value.position, Duration.zero);
     expect(videoController.value.isPlaying, isTrue);
     expect(events, [BetterPlayerEventType.preRollEnded]);
-
   });
 
   test('a plain data source is never a pre-roll', () async {

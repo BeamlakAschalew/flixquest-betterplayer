@@ -93,19 +93,11 @@ class BetterPlayerSubtitle {
       final minutes = int.tryParse(component[1]);
       final seconds = int.tryParse(secsAndMillsSplit[0]);
       final milliseconds = int.tryParse(secsAndMillsSplit[1]);
-      if (hours == null ||
-          minutes == null ||
-          seconds == null ||
-          milliseconds == null) {
+      if (hours == null || minutes == null || seconds == null || milliseconds == null) {
         return const Duration();
       }
 
-      return Duration(
-        hours: hours,
-        minutes: minutes,
-        seconds: seconds,
-        milliseconds: milliseconds,
-      );
+      return Duration(hours: hours, minutes: minutes, seconds: seconds, milliseconds: milliseconds);
     } catch (_) {
       BetterPlayerUtils.log('Failed to process value: $value');
       return const Duration();

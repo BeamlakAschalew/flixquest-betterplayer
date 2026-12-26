@@ -33,10 +33,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Material(
-          child: BetterPlayerSelectionTile(
-            title: 'English',
-            onTap: () => completion.future,
-          ),
+          child: BetterPlayerSelectionTile(title: 'English', onTap: () => completion.future),
         ),
       ),
     );
@@ -697,9 +694,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final selector = tester.getRect(find.byType(BetterPlayerSpeedSelector));
-    final gesture = await tester.startGesture(
-      Offset(selector.left + selector.width * .1, selector.center.dy),
-    );
+    final gesture = await tester.startGesture(Offset(selector.left + selector.width * .1, selector.center.dy));
     await gesture.moveTo(Offset(selector.left + selector.width * .9, selector.center.dy));
     await tester.pump();
     await gesture.up();

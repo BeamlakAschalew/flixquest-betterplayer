@@ -6,12 +6,7 @@
 ///has no cues. Callers use this exception to move on to the next candidate
 ///instead of silently showing an empty track.
 class BetterPlayerSubtitlesLoadException implements Exception {
-  BetterPlayerSubtitlesLoadException(
-    this.message, {
-    this.url,
-    this.statusCode,
-    this.cause,
-  });
+  BetterPlayerSubtitlesLoadException(this.message, {this.url, this.statusCode, this.cause});
 
   ///Reason the load failed, safe to show to a user.
   final String message;
@@ -27,10 +22,7 @@ class BetterPlayerSubtitlesLoadException implements Exception {
 
   @override
   String toString() {
-    final details = [
-      if (statusCode != null) 'HTTP $statusCode',
-      if (cause != null) '$cause',
-    ].join(', ');
+    final details = [if (statusCode != null) 'HTTP $statusCode', if (cause != null) '$cause'].join(', ');
     return details.isEmpty ? message : '$message ($details)';
   }
 }

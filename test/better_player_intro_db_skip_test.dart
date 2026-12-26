@@ -34,10 +34,8 @@ void main() {
         controlsConfiguration: BetterPlayerControlsConfiguration(
           showControlsOnInitialize: true,
           controlsHideTime: const Duration(minutes: 1),
-          introDbSkipButtonBuilder: (context) => FilledButton(
-            onPressed: () => skips++,
-            child: const Text('Skip intro'),
-          ),
+          introDbSkipButtonBuilder: (context) =>
+              FilledButton(onPressed: () => skips++, child: const Text('Skip intro')),
           introDbSkipAvailable: () => true,
           onIntroDbSkip: () => skips++,
         ),
@@ -99,10 +97,8 @@ void main() {
         controlsConfiguration: BetterPlayerControlsConfiguration(
           showControlsOnInitialize: true,
           controlsHideTime: const Duration(minutes: 1),
-          introDbSkipButtonBuilder: (context) => FilledButton(
-            onPressed: () => skips++,
-            child: const Text('Skip intro'),
-          ),
+          introDbSkipButtonBuilder: (context) =>
+              FilledButton(onPressed: () => skips++, child: const Text('Skip intro')),
           introDbSkipAvailable: () => available,
           onIntroDbSkip: () => skips++,
         ),
@@ -172,10 +168,8 @@ void main() {
         controlsConfiguration: BetterPlayerControlsConfiguration(
           showControlsOnInitialize: false,
           controlsHideTime: const Duration(minutes: 1),
-          introDbSkipButtonBuilder: (context) => FilledButton(
-            onPressed: () => skips++,
-            child: const Text('Skip intro'),
-          ),
+          introDbSkipButtonBuilder: (context) =>
+              FilledButton(onPressed: () => skips++, child: const Text('Skip intro')),
           introDbSkipAvailable: () => true,
           onIntroDbSkip: () => skips++,
         ),
@@ -223,10 +217,8 @@ void main() {
         controlsConfiguration: BetterPlayerControlsConfiguration(
           showControlsOnInitialize: true,
           controlsHideTime: const Duration(minutes: 1),
-          introDbSkipButtonBuilder: (context) => FilledButton(
-            onPressed: () => skips++,
-            child: const Text('Skip intro'),
-          ),
+          introDbSkipButtonBuilder: (context) =>
+              FilledButton(onPressed: () => skips++, child: const Text('Skip intro')),
           introDbSkipAvailable: () => true,
           onIntroDbSkip: () => skips++,
         ),
