@@ -503,6 +503,9 @@ class BetterPlayerController {
       if (_autoPictureInPicture) {
         unawaited(videoPlayerController?.setAutoPictureInPicture(true));
       }
+      if (betterPlayerConfiguration.pauseOnAudioBecomingNoisy) {
+        unawaited(videoPlayerController?.setPauseOnAudioBecomingNoisy(true));
+      }
     }
 
     ///Clear asms tracks

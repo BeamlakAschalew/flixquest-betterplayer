@@ -778,6 +778,15 @@ internal class BetterPlayer(
                 eventSink.success(event)
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // ExoPlayer paused by itself; Flutter still thinks it plays.
+                if (!playWhenReady &&
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                ) {
+                    eventSink.success(mapOf("event" to "pause", "key" to key))
+                }
+            }
+
             override fun onRenderedFirstFrame() {
                 eventSink.success(mapOf("event" to "firstFrame", "key" to key))
             }
@@ -1315,6 +1324,11 @@ internal class BetterPlayer(
         event["key"] = key
         event["position"] = positionMs
         eventSink.success(event)
+    }
+
+    /** Pauses when the headphones or speaker playing the sound go away. */
+    fun setPauseOnAudioBecomingNoisy(enabled: Boolean) {
+        exoPlayer?.setHandleAudioBecomingNoisy(enabled)
     }
 
     fun setMixWithOthers(mixWithOthers: Boolean) {

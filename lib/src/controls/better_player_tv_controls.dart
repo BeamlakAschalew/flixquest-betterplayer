@@ -13,6 +13,16 @@ class BetterPlayerTvControlsController {
 
   bool handleBack() => _state?._handleExternalBack() ?? false;
 
+  /// For a panel the app shows over the player, which keeps the remote's keys
+  /// from the controls: plays or pauses on the remote's media keys and leaves
+  /// the panel its focus. Seeking keys are claimed but do nothing.
+  KeyEventResult handleMediaKey(KeyEvent event) {
+    final state = _state;
+    if (state == null || !state._isMediaKey(event.logicalKey)) return KeyEventResult.ignored;
+    state._handleMediaKey(event, covered: true);
+    return KeyEventResult.handled;
+  }
+
   void show({bool restorePreviousFocus = false}) =>
       _state?._showFromController(restorePreviousFocus: restorePreviousFocus);
 
@@ -161,19 +171,18 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
   }
 
   KeyEventResult _handleKey(FocusNode _, KeyEvent event) {
+    if (_isMediaKey(event.logicalKey)) {
+      _handleMediaKey(event, covered: _menu != null);
+      // Claimed whole, key up and repeats too: Android passes a media key the
+      // app leaves alone to whichever other app played last.
+      return KeyEventResult.handled;
+    }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (_isBack(key)) {
       if (!_handleExternalBack()) {
         Navigator.of(context).maybePop();
       }
-      return KeyEventResult.handled;
-    }
-
-    if (key == LogicalKeyboardKey.mediaPlayPause) {
-      _setVisibility(true);
-      _togglePlayback();
-      _requestPlayFocus();
       return KeyEventResult.handled;
     }
 
@@ -202,15 +211,7 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
     // Netflix remote does; Up and Down only bring the controls back.
     final seekable = !_isLive && (_value.duration ?? Duration.zero) > Duration.zero;
     if (!_visible && seekable && (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight)) {
-      _setVisibility(true);
-      final steps = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
-      // The timeline leaves the focus tree with the controls, so it can only
-      // take focus once they are back.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _timelineFocus.requestFocus();
-        _timeline.currentState?.nudge(steps);
-      });
+      _scrub(key == LogicalKeyboardKey.arrowLeft ? -1 : 1);
       return KeyEventResult.handled;
     }
     if (!_visible && _isDirectional(key)) {
@@ -222,6 +223,52 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
     return KeyEventResult.ignored;
   }
 
+  bool _isMediaKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.mediaPlayPause ||
+      key == LogicalKeyboardKey.mediaPlay ||
+      key == LogicalKeyboardKey.mediaPause ||
+      _mediaSeekSteps(key) != 0;
+
+  /// Which way a remote's transport key seeks, or 0 when it does not.
+  int _mediaSeekSteps(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.mediaRewind || key == LogicalKeyboardKey.mediaSkipBackward) return -1;
+    if (key == LogicalKeyboardKey.mediaFastForward || key == LogicalKeyboardKey.mediaSkipForward) return 1;
+    return 0;
+  }
+
+  /// While the picture is [covered] by a menu or panel, that keeps the focus
+  /// and only play and pause act.
+  void _handleMediaKey(KeyEvent event, {required bool covered}) {
+    final key = event.logicalKey;
+    final steps = _mediaSeekSteps(key);
+    if (steps != 0) {
+      // Held down, it keeps scrubbing, as Left and Right do on the timeline.
+      if (event is! KeyUpEvent && !covered) _scrub(steps);
+      return;
+    }
+    if (event is! KeyDownEvent) return;
+    final play = key == LogicalKeyboardKey.mediaPlayPause ? !_value.isPlaying : key == LogicalKeyboardKey.mediaPlay;
+    if (play != _value.isPlaying) unawaited(_togglePlayback());
+    if (covered) return;
+    _setVisibility(true);
+    _requestPlayFocus();
+  }
+
+  /// Shows the controls and moves the timeline's preview by [steps].
+  void _scrub(int steps) {
+    if (_isLive || (_value.duration ?? Duration.zero) <= Duration.zero) return;
+    _setVisibility(true);
+    // The timeline leaves the focus tree with the controls, so it can only
+    // take focus once they are back.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        _timelineFocus.requestFocus();
+        _timeline.currentState?.nudge(steps);
+      })
+      ..ensureVisualUpdate();
+  }
+
   bool _isBack(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.browserBack;
 
@@ -229,8 +276,7 @@ class _BetterPlayerTvControlsState extends State<BetterPlayerTvControls> {
       key == LogicalKeyboardKey.select ||
       key == LogicalKeyboardKey.enter ||
       key == LogicalKeyboardKey.numpadEnter ||
-      key == LogicalKeyboardKey.gameButtonA ||
-      key == LogicalKeyboardKey.mediaPlayPause;
+      key == LogicalKeyboardKey.gameButtonA;
 
   bool _isDirectional(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.arrowUp ||

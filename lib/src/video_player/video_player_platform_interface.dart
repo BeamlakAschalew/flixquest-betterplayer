@@ -180,6 +180,10 @@ abstract class VideoPlayerPlatform {
   ///by pressing home. Platforms without it ignore the call.
   Future<void> setAutoPictureInPicture(int? textureId, bool enabled) => Future<void>.value();
 
+  /// Pauses when the headphones or speaker playing the sound go away. Platforms
+  /// without it ignore the call.
+  Future<void> setPauseOnAudioBecomingNoisy(int? textureId, bool enabled) => Future<void>.value();
+
   Future<void> setAudioTrack(int? textureId, String? name, int? index) {
     throw UnimplementedError('setAudio() has not been implemented.');
   }

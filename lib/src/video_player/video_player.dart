@@ -764,6 +764,14 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     await _videoPlayerPlatform.setAutoPictureInPicture(_textureId, enabled);
   }
 
+  /// Pauses when the headphones or speaker playing the sound go away. The pause
+  /// arrives as [VideoEventType.pause].
+  Future<void> setPauseOnAudioBecomingNoisy(bool enabled) async {
+    if (!_creatingCompleter.isCompleted) await _creatingCompleter.future;
+    if (_isDisposed) return;
+    await _videoPlayerPlatform.setPauseOnAudioBecomingNoisy(_textureId, enabled);
+  }
+
   void _updatePosition(Duration? position, {DateTime? absolutePosition}) {
     value = value.copyWith(position: _seekPosition ?? position);
     if (_seekPosition == null) {

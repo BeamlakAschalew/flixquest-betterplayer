@@ -336,6 +336,132 @@ void main() {
     expect(find.text('-29:40'), findsOneWidget);
   });
 
+  for (final (key, name, landing) in <(LogicalKeyboardKey, String, Duration)>[
+    (LogicalKeyboardKey.mediaFastForward, 'Fast-forward', const Duration(minutes: 10, seconds: 30)),
+    (LogicalKeyboardKey.mediaSkipForward, 'Skip forward', const Duration(minutes: 10, seconds: 30)),
+    (LogicalKeyboardKey.mediaRewind, 'Rewind', const Duration(minutes: 9, seconds: 30)),
+    (LogicalKeyboardKey.mediaSkipBackward, 'Skip back', const Duration(minutes: 9, seconds: 30)),
+  ]) {
+    testWidgets('$name scrubs, held down too, and seeks once the remote rests', (tester) async {
+      final (_, video) = await pumpControls(tester);
+      video.playbackOperations.clear();
+
+      // Pressed on a bare picture and held for two repeats.
+      // Android's skip keys have no physical key of their own to simulate.
+      const physicalKey = PhysicalKeyboardKey.mediaPlayPause;
+      await tester.sendKeyDownEvent(key, physicalKey: physicalKey);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(key, physicalKey: physicalKey);
+      await tester.sendKeyRepeatEvent(key, physicalKey: physicalKey);
+      expect(await tester.sendKeyUpEvent(key, physicalKey: physicalKey), isTrue);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'BetterPlayer TV timeline');
+      expect(video.playbackOperations, isEmpty);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(video.playbackOperations, <String>['seek:${landing.inMilliseconds}']);
+      expect(video.value.isPlaying, isTrue);
+    });
+  }
+
+  testWidgets('Play and Pause each do only what they say', (tester) async {
+    final (_, video) = await pumpControls(tester);
+    video.playbackOperations.clear();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlay);
+    await tester.pump();
+    expect(video.playbackOperations, isEmpty, reason: 'already playing');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPause);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPause);
+    await tester.pump();
+    expect(video.playbackOperations, <String>['pause']);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'BetterPlayer TV play pause');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlay);
+    await tester.pump();
+    expect(video.playbackOperations, <String>['pause', 'play']);
+  });
+
+  testWidgets('holding Play/Pause toggles once', (tester) async {
+    final (_, video) = await pumpControls(tester);
+    video.playbackOperations.clear();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.mediaPlayPause);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.mediaPlayPause);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.mediaPlayPause);
+    await tester.pump();
+    expect(video.playbackOperations, <String>['pause']);
+  });
+
+  testWidgets('media keys leave the focus in an open menu', (tester) async {
+    final (_, video) = await pumpControls(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.tap(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Subtitles'));
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus;
+    expect(focused?.debugLabel, startsWith('Better Player TV menu item'));
+    video.playbackOperations.clear();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPause);
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaFastForward);
+    await tester.pump(const Duration(seconds: 1));
+    expect(video.playbackOperations, <String>['pause']);
+    expect(find.byType(BetterPlayerTvMenu), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, focused);
+  });
+
+  testWidgets('a panel over the player can pass its media keys on', (tester) async {
+    final video = MockVideoPlayerController();
+    final controller = BetterPlayerMockController(const BetterPlayerConfiguration())..videoPlayerController = video;
+    await controller.setupDataSource(BetterPlayerDataSource.network('https://example.com/video.mp4'));
+    video.value = VideoPlayerValue(duration: const Duration(minutes: 40), isPlaying: true);
+    final controls = BetterPlayerTvControlsController();
+    final panel = FocusNode(debugLabel: 'panel', onKeyEvent: (_, event) => controls.handleMediaKey(event));
+    addTearDown(panel.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: <Widget>[
+              BetterPlayerTvControls(
+                controller: controller,
+                controlsController: controls,
+                onControlsVisibilityChanged: (_) {},
+              ),
+              Focus(focusNode: panel, child: const SizedBox()),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    panel.requestFocus();
+    await tester.pump();
+    video.playbackOperations.clear();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPause);
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaRewind);
+    await tester.pump(const Duration(seconds: 1));
+    expect(video.playbackOperations, <String>['pause']);
+    expect(panel.hasPrimaryFocus, isTrue);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyA), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a live stream pauses with the remote but does not seek', (tester) async {
+    final (_, video) = await pumpControls(tester, live: true);
+    video.playbackOperations.clear();
+    // Claimed all the same, or Android would send it to another app's music.
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.mediaFastForward), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(video.playbackOperations, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaPause);
+    await tester.pump();
+    expect(video.playbackOperations, <String>['pause']);
+  });
+
   testWidgets('the timeline shows the full length when the time setting asks for it', (tester) async {
     await pumpControls(tester, timeMode: BetterPlayerControlsConfiguration.timeModeTotal);
 

@@ -247,6 +247,18 @@ class MethodChannelVideoPlayer extends VideoPlayerPlatform {
   }
 
   @override
+  Future<void> setPauseOnAudioBecomingNoisy(int? textureId, bool enabled) async {
+    try {
+      await _channel.invokeMethod<void>('setPauseOnAudioBecomingNoisy', <String, dynamic>{
+        'textureId': textureId,
+        'enabled': enabled,
+      });
+    } on MissingPluginException {
+      // Android only for now.
+    }
+  }
+
+  @override
   Future<void> setMixWithOthers(int? textureId, bool mixWithOthers) => _channel.invokeMethod<void>(
     'setMixWithOthers',
     <String, dynamic>{'textureId': textureId, 'mixWithOthers': mixWithOthers},

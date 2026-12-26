@@ -43,6 +43,7 @@ class BetterPlayerConfiguration {
     this.expandToFill = true,
     this.useRootNavigator = false,
     this.enableAmbientGlow = false,
+    this.pauseOnAudioBecomingNoisy = false,
     this.sourceRecoveryHandler,
   });
 
@@ -167,6 +168,13 @@ class BetterPlayerConfiguration {
   ///pillarbox gutters behind the primary video surface.
   final bool enableAmbientGlow;
 
+  /// Pauses when headphones are unplugged or a Bluetooth speaker drops, instead
+  /// of playing on through the device's own speaker. Android only.
+  ///
+  /// Leave it off on a TV: Android reports a lost HDMI link the same way, and
+  /// some boxes drop the link for a moment when the picture mode changes.
+  final bool pauseOnAudioBecomingNoisy;
+
   /// Last step of automatic recovery, for a network source that still fails
   /// after the player reloaded it (or whose error rules a reload out, such as
   /// an expired link). Set up a fresh source resuming at the given position,
@@ -209,6 +217,7 @@ class BetterPlayerConfiguration {
     bool? expandToFill,
     bool? useRootNavigator,
     bool? enableAmbientGlow,
+    bool? pauseOnAudioBecomingNoisy,
     Future<bool> Function(Duration? position)? sourceRecoveryHandler,
   }) => BetterPlayerConfiguration(
     aspectRatio: aspectRatio ?? this.aspectRatio,
@@ -243,6 +252,7 @@ class BetterPlayerConfiguration {
     expandToFill: expandToFill ?? this.expandToFill,
     useRootNavigator: useRootNavigator ?? this.useRootNavigator,
     enableAmbientGlow: enableAmbientGlow ?? this.enableAmbientGlow,
+    pauseOnAudioBecomingNoisy: pauseOnAudioBecomingNoisy ?? this.pauseOnAudioBecomingNoisy,
     sourceRecoveryHandler: sourceRecoveryHandler ?? this.sourceRecoveryHandler,
   );
 }

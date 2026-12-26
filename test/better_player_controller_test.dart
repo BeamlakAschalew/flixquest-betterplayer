@@ -86,6 +86,48 @@ void main() {
       }
     });
 
+    test('pausing for unplugged headphones is asked of the platform only when configured', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        mockMethodChannel.channel,
+        (call) {
+          calls.add(call);
+          return mockMethodChannel.handle(call);
+        },
+      );
+      for (final configured in <bool>[false, true]) {
+        calls.clear();
+        final controller = BetterPlayerMockController(
+          const BetterPlayerConfiguration().copyWith(pauseOnAudioBecomingNoisy: configured),
+        );
+        await controller.setupDataSource(BetterPlayerDataSource.network(BetterPlayerTestUtils.forBiggerBlazesUrl));
+        await Future<void>.delayed(Duration.zero);
+        final asked = calls.where((call) => call.method == 'setPauseOnAudioBecomingNoisy');
+        expect(asked.map((call) => (call.arguments as Map<Object?, Object?>)['enabled']), <Object?>[
+          if (configured) true,
+        ]);
+        controller.dispose();
+      }
+    });
+
+    test('a pause the platform made by itself shows as paused and is announced', () async {
+      final video = MockVideoPlayerController();
+      final controller = BetterPlayerMockController(const BetterPlayerConfiguration())..videoPlayerController = video;
+      final events = <BetterPlayerEventType>[];
+      controller.addEventsListener((event) => events.add(event.betterPlayerEventType));
+      try {
+        await controller.setupDataSource(BetterPlayerDataSource.network(BetterPlayerTestUtils.forBiggerBlazesUrl));
+        await controller.play();
+        events.clear();
+        video.emit(VideoEvent(eventType: VideoEventType.pause, key: null));
+        await Future<void>.delayed(Duration.zero);
+        expect(video.value.isPlaying, isFalse);
+        expect(events, contains(BetterPlayerEventType.pause));
+      } finally {
+        controller.dispose();
+      }
+    });
+
     test('Setup data source in controller', () async {
       final BetterPlayerMockController betterPlayerMockController = BetterPlayerMockController(
         const BetterPlayerConfiguration(),

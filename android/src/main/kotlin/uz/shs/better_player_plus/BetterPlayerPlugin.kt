@@ -382,6 +382,13 @@ class BetterPlayerPlugin : FlutterPlugin, ActivityAware, MethodCallHandler {
                 result.success(null)
             }
 
+            SET_PAUSE_ON_AUDIO_BECOMING_NOISY_METHOD -> {
+                player.setPauseOnAudioBecomingNoisy(
+                    call.argument<Boolean>(ENABLED_PARAMETER) ?: false
+                )
+                result.success(null)
+            }
+
             SET_AUDIO_TRACK_METHOD -> {
                 val name = call.argument<String?>(NAME_PARAMETER)
                 val index = call.argument<Int?>(INDEX_PARAMETER)
@@ -969,6 +976,8 @@ class BetterPlayerPlugin : FlutterPlugin, ActivityAware, MethodCallHandler {
         private const val DISABLE_PICTURE_IN_PICTURE_METHOD = "disablePictureInPicture"
         private const val IS_PICTURE_IN_PICTURE_SUPPORTED_METHOD = "isPictureInPictureSupported"
         private const val SET_AUTO_PICTURE_IN_PICTURE_METHOD = "setAutoPictureInPicture"
+        private const val SET_PAUSE_ON_AUDIO_BECOMING_NOISY_METHOD =
+            "setPauseOnAudioBecomingNoisy"
         private const val ENABLED_PARAMETER = "enabled"
         private const val SET_MIX_WITH_OTHERS_METHOD = "setMixWithOthers"
         private const val CLEAR_CACHE_METHOD = "clearCache"
