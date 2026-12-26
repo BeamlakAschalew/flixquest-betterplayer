@@ -43,6 +43,7 @@ class BetterPlayerConfiguration {
     this.expandToFill = true,
     this.useRootNavigator = false,
     this.enableAmbientGlow = false,
+    this.swapVideoChroma = false,
     this.pauseOnAudioBecomingNoisy = false,
     this.sourceRecoveryHandler,
   });
@@ -168,6 +169,11 @@ class BetterPlayerConfiguration {
   ///pillarbox gutters behind the primary video surface.
   final bool enableAmbientGlow;
 
+  /// Exchanges the video's two colour channels, for devices whose GPU driver
+  /// draws them the wrong way round (blue skin, orange sky). Leave it off
+  /// elsewhere: on a healthy device it causes exactly that fault. Android only.
+  final bool swapVideoChroma;
+
   /// Pauses when headphones are unplugged or a Bluetooth speaker drops, instead
   /// of playing on through the device's own speaker. Android only.
   ///
@@ -217,6 +223,7 @@ class BetterPlayerConfiguration {
     bool? expandToFill,
     bool? useRootNavigator,
     bool? enableAmbientGlow,
+    bool? swapVideoChroma,
     bool? pauseOnAudioBecomingNoisy,
     Future<bool> Function(Duration? position)? sourceRecoveryHandler,
   }) => BetterPlayerConfiguration(
@@ -252,6 +259,7 @@ class BetterPlayerConfiguration {
     expandToFill: expandToFill ?? this.expandToFill,
     useRootNavigator: useRootNavigator ?? this.useRootNavigator,
     enableAmbientGlow: enableAmbientGlow ?? this.enableAmbientGlow,
+    swapVideoChroma: swapVideoChroma ?? this.swapVideoChroma,
     pauseOnAudioBecomingNoisy: pauseOnAudioBecomingNoisy ?? this.pauseOnAudioBecomingNoisy,
     sourceRecoveryHandler: sourceRecoveryHandler ?? this.sourceRecoveryHandler,
   );

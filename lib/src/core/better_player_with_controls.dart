@@ -8,6 +8,7 @@ import 'package:better_player_plus/src/controls/better_player_cupertino_controls
 import 'package:better_player_plus/src/controls/better_player_material_controls.dart';
 import 'package:better_player_plus/src/core/better_player_utils.dart';
 import 'package:better_player_plus/src/subtitles/better_player_subtitles_drawer.dart';
+import 'package:better_player_plus/src/video_player/chroma_swap.dart';
 import 'package:better_player_plus/src/video_player/video_player.dart';
 import 'package:flutter/material.dart';
 
@@ -282,7 +283,7 @@ class _BetterPlayerAmbientGlow extends StatelessWidget {
                 child: SizedBox(
                   width: max(1, sourceSize.width),
                   height: max(1, sourceSize.height),
-                  child: VideoPlayer(controller),
+                  child: _videoPicture(betterPlayerController, controller),
                 ),
               ),
             ),
@@ -313,6 +314,14 @@ class _HorizontalGutterClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(_HorizontalGutterClipper oldClipper) =>
       leftGutter != oldClipper.leftGutter || rightGutterStart != oldClipper.rightGutterStart;
+}
+
+/// The video itself, with its colour channels exchanged where the device needs it.
+Widget _videoPicture(BetterPlayerController betterPlayerController, VideoPlayerController? controller) {
+  final video = VideoPlayer(controller);
+  return betterPlayerController.betterPlayerConfiguration.swapVideoChroma
+      ? ColorFiltered(colorFilter: chromaSwapFilter, child: video)
+      : video;
 }
 
 ///Widget used to set the proper box fit of the video. Default fit is 'fill'.
@@ -424,7 +433,7 @@ class _BetterPlayerVideoFitWidgetState extends State<_BetterPlayerVideoFitWidget
                       if (value.awaitingFirstFrame) const ColoredBox(color: Color(0xFF000000)),
                     ],
                   ),
-                  child: VideoPlayer(controller),
+                  child: _videoPicture(widget.betterPlayerController, controller),
                 ),
               ),
             ),
