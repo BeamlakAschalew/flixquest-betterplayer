@@ -99,6 +99,48 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('an app action with no use for now is left out', (tester) async {
+    var useful = false;
+    final videoController = MockVideoPlayerController();
+    final controller = BetterPlayerMockController(
+      BetterPlayerConfiguration(
+        controlsConfiguration: BetterPlayerControlsConfiguration(
+          showControlsOnInitialize: true,
+          controlsHideTime: const Duration(minutes: 1),
+          quickActions: [
+            BetterPlayerOverflowMenuItem(Icons.swap_horiz, 'Switch provider', () {}),
+            BetterPlayerOverflowMenuItem(Icons.hearing, 'Replay', () {}, isVisible: () => useful),
+          ],
+        ),
+      ),
+    );
+    controller.videoPlayerController = videoController;
+    await controller.setupDataSource(BetterPlayerDataSource.network('https://example.com/video.mp4'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BetterPlayerTvControls(
+            controller: controller,
+            controlsController: BetterPlayerTvControlsController(),
+            onControlsVisibilityChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    for (final (second, shown) in [false, true, false].indexed) {
+      useful = shown;
+      videoController.value = VideoPlayerValue(
+        duration: const Duration(minutes: 2),
+        position: Duration(seconds: second + 1),
+        isPlaying: true,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byIcon(Icons.swap_horiz), findsOneWidget);
+      expect(find.byIcon(Icons.hearing), shown ? findsOneWidget : findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('remote navigation keeps every TV control visible', (tester) async {
     tester.view.physicalSize = const Size(960, 540);
     tester.view.devicePixelRatio = 1;

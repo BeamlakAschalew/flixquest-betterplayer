@@ -392,6 +392,10 @@ class BetterPlayerControlsConfiguration {
   ///controls. Anything less frequent belongs in [overflowMenuCustomItems].
   final List<BetterPlayerOverflowMenuItem> quickActions;
 
+  ///The [quickActions] on offer now.
+  Iterable<BetterPlayerOverflowMenuItem> get visibleQuickActions =>
+      quickActions.where((action) => action.isVisible?.call() ?? true);
+
   ///Quiet actions the app keeps in reach but out of the way (Report a
   ///problem): an icon beside the More button on the phone, and a button at
   ///the end of the TV row, before Settings. They show with the controls.

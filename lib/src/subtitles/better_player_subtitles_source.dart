@@ -48,6 +48,16 @@ class BetterPlayerSubtitlesSource {
   ///configured manually.
   final List<BetterPlayerAsmsSubtitleSegment>? asmsSegments;
 
+  ///Urls of the segments to have ready at [position], in order: the one being
+  ///played and the few after it, leaving out those in [except].
+  List<String> segmentUrlsAround(Duration position, {required Iterable<String> except}) {
+    final end = position + Duration(milliseconds: 5 * (asmsSegmentsTime ?? 5000));
+    return [
+      for (final segment in asmsSegments ?? const <BetterPlayerAsmsSubtitleSegment>[])
+        if (segment.endTime > position && segment.startTime < end && !except.contains(segment.realUrl)) segment.realUrl,
+    ];
+  }
+
   ///Creates list with only one subtitles
   static List<BetterPlayerSubtitlesSource> single({
     BetterPlayerSubtitlesSourceType? type,

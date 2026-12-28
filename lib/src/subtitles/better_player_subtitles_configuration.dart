@@ -16,6 +16,7 @@ class BetterPlayerSubtitlesConfiguration {
     this.bottomPadding = 20.0,
     this.alignment = Alignment.center,
     this.backgroundColor = Colors.transparent,
+    this.secondFontColor = const Color(0xffffe082),
   });
 
   ///Subtitle font size
@@ -50,4 +51,7 @@ class BetterPlayerSubtitlesConfiguration {
 
   ///Background color of the subtitle
   final Color backgroundColor;
+
+  ///Font color of the second subtitles, told apart from [fontColor]
+  final Color secondFontColor;
 }

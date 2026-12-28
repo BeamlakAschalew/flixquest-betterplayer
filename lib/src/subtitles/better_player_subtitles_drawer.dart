@@ -101,10 +101,13 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
       return const SizedBox.shrink();
     }
 
-    final BetterPlayerSubtitle? subtitle = _getSubtitleAtCurrentPosition();
+    final BetterPlayerSubtitle? subtitle = _cueNow(widget.betterPlayerController.subtitlesLines);
     widget.betterPlayerController.renderedSubtitle = subtitle;
-    final List<String> subtitles = subtitle?.texts ?? [];
-    final List<Widget> textWidgets = subtitles.map(_buildSubtitleTextWidget).toList();
+    final second = _mainSubtitlesOn ? _cueNow(widget.betterPlayerController.secondSubtitlesLines) : null;
+    final List<Widget> textWidgets = [
+      for (final text in subtitle?.texts ?? const <String>[]) _buildSubtitleTextWidget(text),
+      for (final text in second?.texts ?? const <String>[]) _buildSubtitleTextWidget(text, second: true),
+    ];
 
     // Calculate bottom padding
     final double bottomPadding = _playerVisible && widget.isFullScreen
@@ -127,7 +130,12 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
     );
   }
 
-  BetterPlayerSubtitle? _getSubtitleAtCurrentPosition() {
+  bool get _mainSubtitlesOn {
+    final source = widget.betterPlayerController.betterPlayerSubtitlesSource;
+    return source != null && source.type != BetterPlayerSubtitlesSourceType.none;
+  }
+
+  BetterPlayerSubtitle? _cueNow(List<BetterPlayerSubtitle> lines) {
     if (_latestValue == null) {
       return null;
     }
@@ -135,7 +143,7 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
     // Moving the cue timeline backwards delays subtitles; moving it forwards
     // shows them earlier.
     final Duration position = _latestValue!.position - widget.betterPlayerController.subtitleOffset;
-    for (final BetterPlayerSubtitle subtitle in widget.betterPlayerController.subtitlesLines) {
+    for (final BetterPlayerSubtitle subtitle in lines) {
       if (subtitle.start! <= position && subtitle.end! >= position) {
         return subtitle;
       }
@@ -143,20 +151,23 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
     return null;
   }
 
-  Widget _buildSubtitleTextWidget(String subtitleText) => Row(
+  Widget _buildSubtitleTextWidget(String subtitleText, {bool second = false}) => Row(
     children: [
       Expanded(
-        child: Align(alignment: _configuration!.alignment, child: _getTextWithStroke(subtitleText)),
+        child: Align(alignment: _configuration!.alignment, child: _getTextWithStroke(subtitleText, second)),
       ),
     ],
   );
 
-  Widget _getTextWithStroke(String subtitleText) => ColoredBox(
+  Widget _getTextWithStroke(String subtitleText, bool second) => ColoredBox(
     color: _configuration!.backgroundColor,
     child: Stack(
       children: [
         if (_configuration!.outlineEnabled) _buildHtmlWidget(subtitleText, _outerTextStyle) else const SizedBox(),
-        _buildHtmlWidget(subtitleText, _innerTextStyle),
+        _buildHtmlWidget(
+          subtitleText,
+          second ? _innerTextStyle.copyWith(color: _configuration!.secondFontColor) : _innerTextStyle,
+        ),
       ],
     ),
   );

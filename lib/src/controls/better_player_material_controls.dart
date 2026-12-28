@@ -588,7 +588,7 @@ class _BetterPlayerMaterialControlsState extends BetterPlayerControlsState<Bette
         label: strings.lock,
         onPressed: _lock,
       ),
-      for (final action in configuration.quickActions)
+      for (final action in configuration.visibleQuickActions)
         _BarAction(icon: action.icon, label: action.title, onPressed: () => action.onClicked()),
       if (configuration.enableEpisodeSelection && configuration.onEpisodeListTap != null)
         _BarAction(

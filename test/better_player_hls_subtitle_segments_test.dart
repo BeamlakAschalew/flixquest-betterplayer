@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:better_player_plus/better_player_plus.dart';
@@ -15,6 +16,7 @@ void main() {
     addTearDown(() => HttpOverrides.global = previousOverrides);
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requested = <String>[];
+    Completer<void>? held;
     server.listen((request) async {
       final path = request.uri.path;
       if (path == '/subtitles.m3u8') {
@@ -25,6 +27,7 @@ void main() {
         );
       } else {
         requested.add(path);
+        if (path == '/1.vtt') await held?.future;
         request.response.write('WEBVTT\n\n00:00.000 --> 00:06.000\nHello\n\n');
       }
       await request.response.close();
@@ -74,6 +77,36 @@ void main() {
         expect(requested, entry.value, reason: 'position ${entry.key}s');
         expect(controller.subtitlesLines.length, entry.value.length);
       }
+
+      // A slow segment further on does not keep the current lines waiting.
+      held = Completer<void>();
+      await controller.setupSubtitleSource(source);
+      final video = controller.videoPlayerController!;
+      video.value = video.value.copyWith(position: const Duration(seconds: 3));
+      video.refresh();
+      Future<void> linesReach(int count) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        while (controller.subtitlesLines.length < count && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(controller.subtitlesLines, hasLength(count));
+      }
+
+      await linesReach(1);
+      held.complete();
+      await linesReach(2);
+
+      // Second subtitles load the same way, beside the main ones.
+      expect(await controller.showSecondSubtitles(source), isTrue);
+      video.refresh();
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (controller.secondSubtitlesLines.length < 2 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(controller.secondSubtitlesLines, hasLength(2));
+      expect(controller.subtitlesLines, hasLength(2));
+      await controller.showSecondSubtitles(null);
+      expect(controller.secondSubtitlesLines, isEmpty);
     } finally {
       controller.dispose();
       await server.close(force: true);

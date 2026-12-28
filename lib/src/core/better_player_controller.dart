@@ -4,6 +4,7 @@ import 'package:better_player_plus/better_player_plus.dart';
 import 'package:better_player_plus/src/configuration/better_player_controller_event.dart';
 import 'package:better_player_plus/src/core/better_player_source_loading.dart';
 import 'package:better_player_plus/src/core/better_player_utils.dart';
+import 'package:better_player_plus/src/subtitles/better_player_second_subtitles.dart';
 import 'package:better_player_plus/src/subtitles/better_player_subtitle.dart';
 import 'package:better_player_plus/src/subtitles/better_player_subtitles_factory.dart';
 import 'package:better_player_plus/src/video_player/video_player.dart';
@@ -106,6 +107,29 @@ class BetterPlayerController {
 
   ///Subtitles lines for current data source.
   List<BetterPlayerSubtitle> subtitlesLines = [];
+
+  final BetterPlayerSecondSubtitles _secondSubtitles = BetterPlayerSecondSubtitles();
+
+  ///Subtitles drawn under the main ones, for watching in two languages. Null
+  ///while there are none. They show only while the main ones are on.
+  BetterPlayerSubtitlesSource? get secondSubtitlesSource => _secondSubtitles.source;
+
+  ///Lines of [secondSubtitlesSource] loaded so far.
+  List<BetterPlayerSubtitle> get secondSubtitlesLines => _secondSubtitles.lines;
+
+  ///Shows [source] under the main subtitles, or takes the second ones away when
+  ///it is null. Returns false when [source] has nothing to show; it then counts
+  ///as failed, see [subtitlesSourceHasFailed]. A new data source clears them.
+  Future<bool> showSecondSubtitles(BetterPlayerSubtitlesSource? source) async {
+    if (_disposed) return false;
+    if (source == null) {
+      _secondSubtitles.clear();
+      return true;
+    }
+    final shown = await _secondSubtitles.show(source);
+    if (!shown) _failedSubtitlesSources.add(source);
+    return shown;
+  }
 
   ///The delay applied to subtitle cues.
   ///
@@ -381,6 +405,7 @@ class BetterPlayerController {
     _setRecoveringPlayback(false);
     _subtitleLoadGeneration++;
     subtitlesLines.clear();
+    _secondSubtitles.clear();
     renderedSubtitle = null;
     _wasPlayingBeforePause = null;
     _hasCurrentDataSourceStarted = false;
@@ -489,6 +514,7 @@ class BetterPlayerController {
     _failedSubtitlesSources.clear();
     _betterPlayerSubtitlesSource = subtitlesSourceToRestore;
     subtitlesLines.clear();
+    _secondSubtitles.clear();
 
     ///Build videoPlayerController if null
     BetterPlayerWarmUp? takenWarmUp;
@@ -864,35 +890,23 @@ class BetterPlayerController {
       }
       _asmsSegmentsLoading = true;
       final BetterPlayerSubtitlesSource? source = _betterPlayerSubtitlesSource;
-      final Duration loadDurationEnd = Duration(
-        milliseconds: position.inMilliseconds + 5 * (_betterPlayerSubtitlesSource?.asmsSegmentsTime ?? 5000),
-      );
+      final segmentsToLoad = source?.segmentUrlsAround(position, except: _asmsSegmentsLoaded) ?? const <String>[];
 
-      final segmentsToLoad = _betterPlayerSubtitlesSource?.asmsSegments
-          ?.where(
-            (segment) =>
-                segment.endTime > position &&
-                segment.startTime < loadDurationEnd &&
-                !_asmsSegmentsLoaded.contains(segment.realUrl),
-          )
-          .map((segment) => segment.realUrl)
-          .toList();
+      if (source != null && segmentsToLoad.isNotEmpty) {
+        // The segment being watched comes first, so its lines show without
+        // waiting for the ones after it.
+        for (final urls in [segmentsToLoad.take(1).toList(), segmentsToLoad.skip(1).toList()]) {
+          if (urls.isEmpty) continue;
+          final subtitlesParsed = await BetterPlayerSubtitlesFactory.parseSubtitles(
+            BetterPlayerSubtitlesSource(type: source.type, headers: source.headers, urls: urls),
+          );
 
-      if (segmentsToLoad != null && segmentsToLoad.isNotEmpty) {
-        final subtitlesParsed = await BetterPlayerSubtitlesFactory.parseSubtitles(
-          BetterPlayerSubtitlesSource(
-            type: _betterPlayerSubtitlesSource!.type,
-            headers: _betterPlayerSubtitlesSource!.headers,
-            urls: segmentsToLoad,
-          ),
-        );
-
-        ///Additional check if current source of subtitles is same as source
-        ///used to start loading subtitles. It can be different when user
-        ///changes subtitles and there was already pending load.
-        if (source == _betterPlayerSubtitlesSource) {
+          ///Additional check if current source of subtitles is same as source
+          ///used to start loading subtitles. It can be different when user
+          ///changes subtitles and there was already pending load.
+          if (source != _betterPlayerSubtitlesSource) break;
           subtitlesLines.addAll(subtitlesParsed);
-          _asmsSegmentsLoaded.addAll(segmentsToLoad);
+          _asmsSegmentsLoaded.addAll(urls);
         }
       }
       _asmsSegmentsLoading = false;
@@ -1315,6 +1329,7 @@ class BetterPlayerController {
     if (_betterPlayerSubtitlesSource?.asmsIsSegmented ?? false) {
       _loadAsmsSubtitlesSegments(currentVideoPlayerValue.position);
     }
+    unawaited(_secondSubtitles.loadAround(currentVideoPlayerValue.position));
 
     final int now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastPositionSelection > 500) {
@@ -2116,6 +2131,7 @@ class BetterPlayerController {
     }
     if (!_disposed) {
       _subtitleLoadGeneration++;
+      _secondSubtitles.clear();
       if (videoPlayerController != null) {
         pause();
         videoPlayerController!.removeListener(_onFullScreenStateChanged);

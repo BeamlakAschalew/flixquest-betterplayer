@@ -81,7 +81,7 @@ abstract class BetterPlayerControlsState<T extends StatefulWidget> extends State
           onTap: configuration.onNextEpisodeTap!,
         ),
       if (includeBarActions)
-        for (final action in configuration.quickActions)
+        for (final action in configuration.visibleQuickActions)
           _PlayerMenuItem(icon: action.icon, title: action.title, onTap: () => action.onClicked()),
       if (configuration.enablePlaybackSpeed && !live)
         _PlayerMenuItem(
